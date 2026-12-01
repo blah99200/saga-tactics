@@ -33,8 +33,26 @@ window.SagaLab = (() => {
     objectives: ["4,2", "7,5"],
   };
   const clone = (v) => JSON.parse(JSON.stringify(v));
-  const validCell = (v) =>
-    typeof v === "string" && /^(?:[0-9]|1[01]),[0-7]$/.test(v);
+  const sizes = [[12,8],[16,10],[18,12],[20,14]];
+  function resize(raw,width,height) {
+    if(!sizes.some(([w,h])=>w===width&&h===height))throw Error("Choose a supported board size.");
+    const d=clone(raw),old=raw.map,w=old[0].length,h=old.length;
+    d.map=Array.from({length:height},(_,r)=>Array.from({length:width},(_,q)=>old[Math.round(r*(h-1)/(height-1))][Math.round(q*(w-1)/(width-1))]).join(""));
+    const mapped=new Map(),used=new Set();
+    function translate(id){
+      if(mapped.has(id))return mapped.get(id);
+      const [q,r]=id.split(",").map(Number),x=q*(width-1)/(w-1),y=r*(height-1)/(h-1);
+      let best,score=Infinity;
+      for(let b=0;b<height;b++)for(let a=0;a<width;a++){
+        const cell=a+","+b,delta=(a-x)**2+(b-y)**2;
+        if(!used.has(cell)&&delta<score){best=cell;score=delta;}
+      }
+      mapped.set(id,best);used.add(best);return best;
+    }
+    for(const group of [d.squad,d.opposition,d.reserves])for(const member of group)member[1]=translate(member[1]);
+    d.objectives=d.objectives.map(translate);
+    return d;
+  }
   const stamp = (cell) => {
     const [q, r] = cell.split(",").map(Number);
     return String.fromCharCode(65 + q) + (r + 1);
@@ -72,12 +90,13 @@ window.SagaLab = (() => {
       !Object.hasOwn(goalTitles, raw.goal)
     )
       throw Error("Unknown battlefield or victory condition.");
-    if (
-      !Array.isArray(raw.map) ||
-      raw.map.length !== 8 ||
-      raw.map.some((row) => typeof row !== "string" || !/^[.~^]{12}$/.test(row))
-    )
-      throw Error("The map must have eight rows of twelve terrain hexes.");
+    const w=raw.map?.[0]?.length,h=raw.map?.length;
+    if (!Array.isArray(raw.map)||!sizes.some(([width,height])=>w===width&&h===height)||
+        raw.map.some(row=>typeof row!=="string"||row.length!==w||!/^[.~^]+$/.test(row)))throw Error("Choose a supported board size and valid terrain.");
+    function validCell(id){
+      if(typeof id!=="string"||!/^\d{1,2},\d{1,2}$/.test(id))return false;
+      const [q,r]=id.split(",").map(Number);return id===q+","+r&&q<w&&r<h;
+    }
     const roster = new Set(DBEngine.fighters().map((u) => u.id));
     function group(name, low, high) {
       const list = raw[name];
@@ -182,6 +201,7 @@ window.SagaLab = (() => {
       location: themes.find((t) => t.id === d.theme).name,
       arena: base.arena,
       field: base.field,
+      width:d.map[0].length,height:d.map.length,
       limit: d.rounds,
       map: d.map,
       heroes: d.squad.map(([fighter, cell]) => ({ fighter, cell })),
@@ -241,6 +261,7 @@ window.SagaLab = (() => {
     terrain,
     goalTitles,
     defaults,
+    resize,sizes,
     stamp,
   };
 })();

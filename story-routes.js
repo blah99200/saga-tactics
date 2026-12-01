@@ -58,7 +58,7 @@ window.SagaRoutes = (() => {
   const available = (r, i, p) =>
     Number.isInteger(i) &&
     !!r?.stages[i] &&
-    (r.openSelection === true || i === 0 || !!p[r.storage]?.[i - 1] || !!p[r.storage]?.[i]);
+    (r.available ? r.available(i,p) : r.openSelection === true || i === 0 || !!p[r.storage]?.[i - 1] || !!p[r.storage]?.[i]);
   function checkpoint(s, p) {
     const r = of(s);
     if (!r) return false;
@@ -68,6 +68,7 @@ window.SagaRoutes = (() => {
       p[r.storage] ??= {};
       p[r.storage][i] = Math.min(p[r.storage][i] || Infinity, s.round);
     }
+    r.afterCheckpoint?.(s,p);
     return true;
   }
   function prepare(key, i, p, retry = false) {

@@ -97,7 +97,7 @@ window.SagaLabUI = (() => {
     function map() {
       const marks = markers();
       return (
-        '<div class="lab-map" role="group" aria-label="Editable 12 by 8 hex map">' +
+        '<div class="lab-map" style="--lab-cols:'+d.map[0].length+'" role="group" aria-label="Editable '+d.map[0].length+' by '+d.map.length+' hex map">' +
         d.map
           .map(
             (row, r) =>
@@ -317,7 +317,7 @@ window.SagaLabUI = (() => {
           L.themes.map((t) => [t.id, t.name]),
           d.theme,
         ) +
-        '</select></label><label>Objective<select id="lab-goal">' +
+        '</select></label><label>Board size<select id="lab-size">'+options(L.sizes.map(([w,h])=>[w+"x"+h,w+" × "+h+" hexes"]),d.map[0].length+"x"+d.map.length)+'</select></label><label>Objective<select id="lab-goal">' +
         options(Object.entries(L.goalTitles), d.goal) +
         '</select></label><label>Round limit<input id="lab-rounds" type="number" min="4" max="30" value="' +
         d.rounds +
@@ -410,8 +410,8 @@ window.SagaLabUI = (() => {
       const space = [
         preferred[1],
         ...Array.from(
-          { length: 96 },
-          (_, idx) => (idx % 12) + "," + Math.floor(idx / 12),
+          { length: d.map.length*d.map[0].length },
+          (_, idx) => (idx % d.map[0].length) + "," + Math.floor(idx / d.map[0].length),
         ),
       ].find((str) => !unavailable.has(str));
       n[group].push([fighter, space]);
@@ -552,11 +552,13 @@ window.SagaLabUI = (() => {
       else if (input.id === "lab-goal") {
         n.goal = input.value;
         tool = { kind: "terrain", code: "^" };
+      } else if(input.id==="lab-size"){
+        const [w,h]=input.value.split("x").map(Number);
+        Object.assign(n,L.resize(n,w,h));focusCell="0,0";
       } else if (input.id === "lab-theme") {
         n.theme = input.value;
-        n.map = [
-          ...SAGA_CHRONICLE[L.themes.find((t) => t.id === n.theme).source].map,
-        ];
+        const template=SAGA_CHRONICLE[L.themes.find(t=>t.id===n.theme).source].map;
+        n.map=L.resize({...L.create(),map:template},d.map[0].length,d.map.length).map;
       } else if (input.id === "lab-rounds") {
         n.rounds = Number(input.value);
         n.arrival = Math.min(n.arrival, n.rounds);
@@ -608,14 +610,14 @@ window.SagaLabUI = (() => {
       q = Math.max(
         0,
         Math.min(
-          11,
+          d.map[0].length-1,
           q + Number(e.key === "ArrowRight") - Number(e.key === "ArrowLeft"),
         ),
       );
       r = Math.max(
         0,
         Math.min(
-          7,
+          d.map.length-1,
           r + Number(e.key === "ArrowDown") - Number(e.key === "ArrowUp"),
         ),
       );

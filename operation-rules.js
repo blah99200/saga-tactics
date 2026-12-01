@@ -2,18 +2,24 @@
    Movement, attacks, damage, reactions and RNG remain owned by DBEngine. */
 (() => {
   "use strict";
-  const width=12,height=8,terrain={".":"plain","^":"ridge","~":"water"};
+  const terrain={".":"plain","^":"ridge","~":"water"};
   const living=(s,team)=>s.units.filter(u=>u.team===team&&u.hp>0);
   const cell=(s,id)=>s.cells.find(c=>c.id===id);
   const location=(q,r)=>q+","+r;
-  const coord=id=>typeof id==="string" && /^(?:[0-9]|1[01]),[0-7]$/.test(id);
   const text=value=>typeof value==="string"&&value.trim().length>0;
   const note=(events,type,u,from,to,message)=>events.push({type,actor:u.id,from,to,text:message,amount:0});
   const reject=message=>{throw new Error("Invalid operation: "+message);};
   function prepare(spec,library,stages) {
     if(!spec||!text(spec.id)||!text(spec.title)||!text(spec.location))reject("id, title and location are required");
     if(spec.arena!=null&&(!Number.isInteger(spec.arena)||!stages[spec.arena]))reject("unknown arena");
-    if(!Array.isArray(spec.map)||spec.map.length!==height||spec.map.some(row=>typeof row!=="string"||row.length!==width||!/^[.\^~]+$/.test(row)))reject("map must be eight 12-character rows of . ^ ~");
+    const width=spec.width??12,height=spec.height??8;
+    if(!Number.isInteger(width)||width<12||width>20||!Number.isInteger(height)||height<8||height>14)reject("map dimensions must be within 12×8 and 20×14");
+    const coord=id=>{
+      if(typeof id!=="string"||!/^\d{1,2},\d{1,2}$/.test(id))return false;
+      const [q,r]=id.split(",").map(Number);
+      return id===location(q,r)&&q<width&&r<height;
+    };
+    if(!Array.isArray(spec.map)||spec.map.length!==height||spec.map.some(row=>typeof row!=="string"||row.length!==width||!/^[.\^~]+$/.test(row)))reject("map must be "+height+" rows of "+width+" terrain cells");
     if(!Array.isArray(spec.heroes)||spec.heroes.length<2||spec.heroes.length>3)reject("deploy two or three pilots");
     const roster=new Map(library.map(f=>[f.id,f])),ids=new Set(),starts=new Set();
     const heroes=spec.heroes.map(h=>{
@@ -52,9 +58,11 @@
       }
     }else if(goal.type==="rescue"){
       goal.passenger=point(spec.goal.passenger,"Passenger");goal.extraction=point(spec.goal.extraction,"Extraction");
+    }else if(goal.type==="breakwater"){
+      if(!window.SagaBranch?.stages.some(s=>s.id===spec.id))reject("unknown Breakwater mission");
     }else if(goal.type!=="clear")reject("unknown mission goal");
     return {id:spec.id,title:spec.title,location:spec.location,field:spec.field||null,arena:spec.arena??0,
-      map:spec.map.slice(),limit,heroes,waves,goal};
+      width,height,map:spec.map.slice(),limit,heroes,waves,goal};
   }
   function syncTiles(s) {
     const op=s.operation,goal=op.goal;
@@ -112,6 +120,7 @@
     if(actor)note(events,"objective",actor,actor.cell,next.enemies[0].cell,next.name+" approaching · round "+due+".");
   }
   function newRound(s,events,makeUnit,distance){
+    if(s.branch)window.SagaBranch.newRound(s,events);
     const op=s.operation,next=op.waves[op.deployed];
     if(!next)return;
     const due=op.incoming?.round??next.arrivalRound;
@@ -119,6 +128,7 @@
     else if(due===s.round+1)announce(s,due,events);
   }
   function deploy(s,spec,makeUnit,distance){
+    const width=spec.width??12,height=spec.height??8;
     s.width=width;s.height=height;s.maxRounds=spec.limit;s.rule="operation";s.cells=[];
     for(let r=0;r<height;r++)for(let q=0;q<width;q++)s.cells.push({id:location(q,r),q,r,terrain:terrain[spec.map[r][q]],special:"",spent:false});
     s.units=s.units.filter(u=>u.team==="hero");
@@ -141,6 +151,7 @@
   }
   function land(s,u,events,finish){
     const op=s.operation,g=op.goal;
+    if(g.type==="breakwater"&&s.branch)window.SagaBranch.sync(s);
     if(g.type==="rescue"){
       if(!op.carrier && u.cell===op.passengerCell){
         delete cell(s,u.cell).opTile;
@@ -156,6 +167,7 @@
   function afterKnockout(s,events,finish){
     const op=s.operation;
     leadership(s);
+    if(s.branch && window.SagaBranch.afterKnockout(s,events,finish))return;
     if(living(s,"enemy").length)return;
     if(op.deployed===op.waves.length){
       if(op.goal.type==="clear")finish(s,"won",events,"All enemy waves defeated.");
@@ -165,6 +177,7 @@
     }
   }
   function startEnemy(s){
+    if(s.branch)window.SagaBranch.startEnemy(s);
     const op=s.operation;
     if(op.goal.type==="relays"){
       const allies=living(s,"hero");
@@ -173,6 +186,7 @@
     }
   }
   function endEnemy(s,events,finish){
+    if(s.branch && window.SagaBranch.endEnemy(s,events,finish))return true;
     const op=s.operation,g=op.goal;
     if(op.carrier){
       const u=s.units.find(v=>v.id===op.carrier);
@@ -194,6 +208,7 @@
   const tileLabel=id=>{const [q,r]=id.split(",").map(Number);return String.fromCharCode(65+q)+(r+1);};
   function objective(s){
     const op=s.operation,g=op.goal;
+    if(g.type==="breakwater")return s.branch?window.SagaBranch.objective(s):"Take your positions.";
     if(g.type==="clear"){
       if(op.incoming)return "Reinforcements arrive in round "+op.incoming.round+". Position your squad before they deploy.";
       return "Defeat all enemy waves. Wave "+op.deployed+"/"+op.waves.length+" · "+living(s,"enemy").length+" foes remain.";

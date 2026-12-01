@@ -386,12 +386,15 @@
     if(!ops)throw new Error("Operation rules must load before deployment.");
     const mission=ops.prepare(spec,fighters(),chapters());
     const s=build(mission.arena,null,mission.heroes.map(h=>h.fighter),[mission.waves[0].enemies[0].fighterId],true);
-    const found=root.SAGA_CHRONICLE?.findIndex(op=>op.id===mission.id)??-1;
+    const isBranch=options.routeKey==="breakwater";
+    const catalog=isBranch?root.SagaBranch?.stages:root.SAGA_CHRONICLE;
+    const found=catalog?.findIndex(op=>op.id===mission.id)??-1;
+    if(isBranch && found<0)throw new Error("Unknown Breakwater mission.");
     if(options.routeIndex!=null && options.routeIndex!==found)
-      throw new Error("The operation does not match that Chronicle journal entry.");
+      throw new Error("The operation does not match that journal entry.");
     if(options.simulation)s.simulation=true;
     else if(found>=0){
-      s.routeKey="chronicle";
+      s.routeKey=isBranch?"breakwater":"chronicle";
       s.routeIndex=found;
     }
     ops.deploy(s,mission,makeUnit,distance);
@@ -1719,6 +1722,7 @@
       null,
     );
     if(s.wavesDirector)root.SagaWavesDirector.moves(s,u,add);
+    if(s.branch)root.SagaBranch.moves(s,u,add);
     const all = options.concat(linkMoves(s, u, foes));
     const result=s.sortie?tacticalMoves(s,u,foes,all):all;
     if (u.lore?.traits.includes("tri-beam")) {
@@ -3026,6 +3030,7 @@
     payTriBeamCost(s,u,m,events);
     s.stats.actions++;
     if(m.directorNote)root.SagaWavesDirector.act(s,u,m,v,events,finish);
+    if(m.branchOrder)root.SagaBranch.act(s,u,m,events,finish);
     if (id === "end") {
       u.ap = 0;
       event(events, "pass", u.id, here, here, u.name + " passes.");

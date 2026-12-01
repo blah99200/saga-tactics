@@ -110,6 +110,8 @@
   function motif(e, u, teamName = "") {
     const name = (teamName + " " + title(e)).toLowerCase(),
       id = u.fighterId || u.sprite || u.id;
+    const registered=window.SagaSignatureCinema?.resolve(id,teamName||title(e));
+    if(registered)return registered;
     if ((id === "geninnaruto" || id === "naruto") && /shadow clone/.test(name))
       return "clones";
     if (teamName) {
@@ -179,6 +181,7 @@
     "rasengan",
     "lightning",
   ]);
+  const closeMotion=id=>closeStyles.has(id)||window.SagaSignatureCinema?.style(id)?.close;
   const getUnit = (s, id) => s.units.find((u) => u.id === id);
   function splitBeats(event, all) {
     if (event.type !== "solo") return [{ e: event, following: all }];
@@ -344,6 +347,8 @@
     }
     assign(shot, "backdrop", locationArt(shot.before), false);
     assign(shot, "special", shot.storyArt, true);
+    if(shot.event.wavesEffect==="shuriken"&&shot.event.type==="team"&&shot.before.wavesDirector?.kind==="prison")
+      assign(shot,"captiveImage","sprites/kakashi.webp",false);
     for (const m of shot.models.values()) {
       const id = m.id;
       for (const mode of ["idle", "attack", "guard", "charge"]) {
@@ -647,8 +652,7 @@
           ? Math.sin(Math.PI * span(p, 0.6, 0.93)) * (hit.critical ? 1.28 : 1)
           : 0;
       const evaded = beat.evadedIds.has(unit.id);
-      const dodge =
-        evaded && !still ? Math.sin(Math.PI * span(p, 0.42, 0.9)) : 0;
+      const dodge = evaded ? (still ? .62 : Math.sin(Math.PI * span(p, 0.42, 0.9))) : 0;
       const guard =
         !!unit.guard || hit?.amount === 0 || scene.event.type === "guard";
       const fall = ko && !still ? smooth(span(p, 0.67, 0.98)) : 0;
@@ -696,14 +700,14 @@
           reach =
             targetX - targetFace * size * (style === "pole" ? 0.63 : 0.43);
         const join = team && i ? 0.035 : 0,
-          fly = !still && closeStyles.has(style) && !guard && !transform;
+          fly = !still && closeMotion(style) && !guard && !transform;
         const previousClose =
             scene.event.type === "solo" &&
             idx > 0 &&
-            closeStyles.has(scene.beats[idx - 1].style),
+            closeMotion(scene.beats[idx - 1].style),
           nextClose =
             scene.event.type === "solo" &&
-            closeStyles.has(scene.beats[idx + 1]?.style);
+            closeMotion(scene.beats[idx + 1]?.style);
         const inbound = mix(
           previousClose ? 0.73 : 0,
           1,
@@ -1219,9 +1223,13 @@
       { beat, p, idx } = v;
     const t = still ? 1.3 : ms / 1000,
       b = bodies(scene, v, d, still);
+    const signatures=window.SagaSignatureCinema;
+    const frame=signatures&&{c,w,h,size,floor,still,t,p,beat,scene,...b,
+      connected:beat.hits.some(hit=>hit.amount>0),g:{ellipse,polygon,stroke,sprite,hand,ribbon}};
+    if(signatures)for(const a of b.actors)signatures.pose(frame,a);
     const basic =
         scene.event.type !== "transform" && scene.event.type !== "guard",
-      col = colors[beat.style] || "#a5dbff";
+      col = signatures?.style(beat.style)?.color || colors[beat.style] || "#a5dbff";
     const charge = still ? 0.18 : Math.sin(Math.PI * span(p, 0.03, 0.39)),
       hit = basic ? Math.sin(Math.PI * span(p, 0.6, 0.84)) : 0;
     const push = still ? 0 : charge * 0.05 + hit * 0.042;
@@ -1276,6 +1284,7 @@
         p,
         col,
       );
+    signatures?.behind(frame);
     for (const body of [...b.defenders, ...b.actors]) {
       if (body.alpha <= 0) continue;
       const floorY = body.homeY ?? floor,
@@ -1301,7 +1310,7 @@
       }
     }
     for (const a of b.actors) {
-      if (scene.event.type === "transform") {
+      if (scene.event.type === "transform" && !signatures?.style(a.style)) {
         const gold = /saiyan|gold|awaken/i.test(scene.title),
           tone = gold ? "#ffdc68" : "#ff725c";
         aura(c, a, t, tone, still ? 0.72 : 0.4 + 0.6 * Math.sin(Math.PI * p));
@@ -1324,7 +1333,7 @@
           c.stroke();
           c.restore();
         }
-      } else if (charge > 0.06 && basic)
+      } else if (charge > 0.06 && basic && !signatures?.style(a.style))
         aura(c, a, t, colors[a.style] || col, charge * 0.58);
       if (!still && a.advance > 0.03 && p < 0.73) {
         const n = a.style === "rasengan" ? 4 : 3;
@@ -1344,8 +1353,13 @@
     }
     const ordered = [...b.defenders, ...b.actors].sort((a, z) => a.y - z.y);
     for (const body of ordered) sprite(c, body);
+    for(const a of b.actors){
+      const signature=signatures?.style(a.style);
+      if(signature)signature.draw(frame,a);
+      else if(basic)weapon(c,a,b.aim,p,t,size,still);
+    }
+    signatures?.shattered(frame);
     if (basic) {
-      for (const a of b.actors) weapon(c, a, b.aim, p, t, size, still);
       for (const target of b.defenders) {
         if (target.evaded && p >= 0.55 && p <= 0.97) {
           caption(
@@ -1380,7 +1394,7 @@
         if (p >= 0.62) {
           const rise = still ? 0 : smooth(span(p, 0.62, 0.86)) * size * 0.15;
           const word =
-            target.ko && p > 0.77
+            target.ko && (still || p > 0.77)
               ? "K.O."
               : amount
                 ? (target.guard ? "GUARD  " : "") + "−" + amount

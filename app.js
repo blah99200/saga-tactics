@@ -247,6 +247,7 @@
     );
   }
   function teardown() {
+    if(closeBreakwater){closeBreakwater();closeBreakwater=null;}
     if (closeLab) { closeLab(); closeLab=null; }
     window.SagaPilotInspect?.close();
     window.SagaReplays?.close();
@@ -631,6 +632,7 @@
   }
   function adventures() {
     const stories = [
+      ["Branching campaign","The Breakwater Line","Command both fronts","breakwater","fields/voyage0.webp"],
       ["Saga entry", "Planet Namek", "Start on Namek", "saga:6", "arc6.webp"],
       [
         "Saga entry",
@@ -639,7 +641,7 @@
         "saga:9",
         "arc9.webp",
       ],
-      ...SagaRoutes.all().map((r) => [
+      ...SagaRoutes.all().filter(r=>r.key!=="breakwater").map((r) => [
         "Side story",
         r.title,
         r.entry,
@@ -756,6 +758,12 @@
     teardown();
     view = id;
     nav();
+    if(id==="breakwater"){
+      S.scene("chronicle");
+      closeBreakwater=SagaBreakwater.open({app,profile,art,save:persist,home,brief:i=>routeBrief(id,i)});
+      window.scrollTo(0,0);
+      return;
+    }
     const cleared = profile[r.storage] || {};
     app.innerHTML =
       '<div class="crumb"><button data-go="home">Campaign</button> / Side stories</div><section class="voyage-head">' +
@@ -818,9 +826,10 @@
     const r = SagaRoutes.get(id);
     if (!r) return;
     if (!SagaRoutes.available(r, i, profile)) {
-      note("Finish the preceding battle first.");
+      note(id==="breakwater"?"Return to the command map to select your active front.":"Finish the preceding battle first.");
       return;
     }
+    if(id==="breakwater"){openModal(closeBtn+SagaBreakwater.briefMarkup(i,profile,art),"breakwater");return;}
     const m = r.stages[i],
       names = m.heroes.map(
         (id) => E.fighters().find((f) => f.id === id)?.name || id,
@@ -872,6 +881,13 @@
       m = r.stages[i],
       won = state.phase === "won",
       final = i === r.stages.length - 1;
+    if(r.key==="breakwater"){
+      const d=SagaBreakwater.debrief(state,profile);
+      modal("The Breakwater Line · "+(won?"Dispatch":"Defeat"),esc(d.title),
+        '<img class="ending-art" src="'+art(m.field)+'" alt=""><p>'+esc(d.text)+'</p><p>'+esc(d.detail)+'</p><div class="row">'+
+        btn(d.next,won?r.key:"retry","primary")+(won?"":btn("Return to command map",r.key))+'</div>',"result");
+      return;
+    }
     modal(
       esc(r.title) + " · " + (won ? "Battle cleared" : "Defeat"),
       esc(won ? (final ? r.finish : "Victory at " + m.location) : r.retry),
@@ -1404,7 +1420,7 @@
     SagaDojo.open({ app, profile, save: persist, art, home });
     window.scrollTo(0, 0);
   }
-  let watchEnemy = "", closeLab = null;
+  let watchEnemy = "", closeLab = null,closeBreakwater=null;
   function labHub() {
     teardown();view="lab";nav();S.scene("chronicle");
     closeLab=SagaLabUI.open({app,profile,save:persist,art,home,

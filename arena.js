@@ -118,6 +118,7 @@
   }
   function operationInfo(state,cell) {
     const op=cell?.opTile;
+    if(op?.type==="branch")return {kind:"relay",badge:op.badge,label:op.label,status:op.status,col:op.color||(op.active?"#a6edd1":"#ffd086"),live:op.active};
     if(op?.type==="prison")return {kind:"prison",badge:"PRISON",label:op.label,status:op.active?"Held by Zabuza":"Released",col:op.active?"#78d7ff":"#a6edd1",live:op.active};
     if(op?.type==="ice"){
       const live=state.units.some(u=>u.fighterId==="iceimage"&&u.hp>0);
