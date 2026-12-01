@@ -212,17 +212,17 @@
     const b=profile(key,db,era,role,nums,why,traits,sprite);
     for(const n of names)wingNames.set(n,b);
   }
-  wing(["Shu"],"shu","hunt","ninja retainer",[9,8,13,52,50,58,3],"Pilaf's retainer supplies tricks and covering fire while the machine’s relays are active.","equipment support","robot");
-  wing(["Rabbit Mob Lookout"],"rabbitlookout","hunt","lookout",[6,5,8,40,30,40,3],"Monster Carrot’s lookout covers a street with capsule equipment; the boss supplies the transformation threat.","equipment support","grunt");
+  wing(["Shu"],"shu","hunt","ninja retainer",[9,8,13,52,50,58,3],"Pilaf's retainer supplies tricks and covering fire while the machine’s relays are active.","equipment support","shu");
+  wing(["Rabbit Mob Lookout"],"rabbitlookout","hunt","lookout",[6,5,8,40,30,40,3],"Monster Carrot’s lookout covers a street with capsule equipment; the boss supplies the transformation threat.","equipment support","rabbitlookout");
   wing(["Ring Partner"],"ringpartner","turtle","ring partner",[19,19,26,53,39,43,3],"A supporting tournament student keeps a lane occupied while the featured competitor leads the exchange.","martial-arts support","turtlepupil");
-  wing(["Crane Pupil"],"cranepupil","crane","Crane student",[31,25,33,61,54,40,4],"The Crane School pupil contributes ranged interference during Tien’s tournament match.","precision support","turtlepupil");
-  wing(["Ninja Brother"],"ninjabrother","ribbon","ninja decoy",[16,12,25,60,46,42,3],"Murasaki’s brothers use lookalike ambushes rather than multiplying his actual fighting power.","decoy stealth","turtlepupil");
-  wing(["Baba’s Sparring Ghost"],"babasghost","crane","ring support",[23,18,32,55,57,53,3],"A sparring spirit at Baba’s palace helps the masked fighter maintain pressure in the ring.","support","turtlepupil");
+  wing(["Crane Pupil"],"cranepupil","crane","Crane student",[31,25,33,61,54,40,4],"The Crane School pupil contributes ranged interference during Tien’s tournament match.","precision support","cranepupil");
+  wing(["Ninja Brother"],"ninjabrother","ribbon","ninja decoy",[16,12,25,60,46,42,3],"Murasaki’s brothers use lookalike ambushes rather than multiplying his actual fighting power.","decoy stealth","murasaki");
+  wing(["Baba’s Sparring Ghost"],"babasghost","crane","ring support",[23,18,32,55,57,53,3],"A sparring spirit at Baba’s palace helps the masked fighter maintain pressure in the ring.","support","babasghost");
   wing(["Red Ribbon Scout","Signal Trooper","Recon Trooper"],"recon","ribbon","scout",[9,7,11,50,45,40,3],"A military scout uses ranged gear to harass a fighter from behind the leader.","scout equipment","grunt");
-  wing(["Tower Technician","HQ Mechanic"],"rrmechanic","ribbon","repair unit",[6,7,8,55,71,82,5],"The army technician repairs or supports a machine. Its team value comes from the repair action and its position.","repair support","robot");
-  wing(["Scouter Relay"],"scouterrelay","raditz","relay",[4,13,8,28,71,79,3],"Raditz's relay supports targeting. Its physical performance is that of technical equipment.","machine reconnaissance","robot");
-  wing(["Frieza Force Scout"],"forcescout","namek","force scout",[205,170,203,55,45,35,4],"A member of Frieza’s armed landing force pressures the arriving team with a beam rifle. It is distinct from an Earth infantryman.","scouter equipment","grunt");
-  wing(["Field Technician"],"forcetech","namek","field technician",[87,102,112,54,76,84,6],"An alien field technician maintains the formation’s combat effectiveness through a recovery beam.","repair support","robot");
+  wing(["Tower Technician","HQ Mechanic"],"rrmechanic","ribbon","repair unit",[6,7,8,55,71,82,5],"The army technician repairs or supports a machine. Its team value comes from the repair action and its position.","repair support","rrmechanic");
+  wing(["Scouter Relay"],"scouterrelay","raditz","relay",[4,13,8,28,71,79,3],"Raditz's relay supports targeting. Its physical performance is that of technical equipment.","machine reconnaissance","scouterrelay");
+  wing(["Frieza Force Scout"],"forcescout","namek","force scout",[205,170,203,55,45,35,4],"A member of Frieza’s armed landing force pressures the arriving team with a beam rifle. It is distinct from an Earth infantryman.","scouter equipment","forcescout");
+  wing(["Field Technician"],"forcetech","namek","field technician",[87,102,112,54,76,84,6],"An alien field technician maintains the formation’s combat effectiveness through a recovery beam.","repair support","forcetech");
   wing(["Saiyan Afterimage"],"saiyanecho","invasion","feint",[141,19,395,84,78,80,4],"Vegeta’s echo marks the angle of his rush. It is an image of his movement with very little independent durability.","afterimage support","vegeta");
   wing(["Afterimage","Frieza Afterimage"],"friezaecho","frieza","feint",[2410,32,17600,78,83,79,5],"Frieza’s swift movement creates a dangerous secondary attack line. Only one physical Frieza occupies the field.","afterimage support","frieza4");
   wing(["Cell Afterimage","Perfect Afterimage"],"cellecho","huntcell","feint",[10900,70,142000,87,86,84,5],"Cell’s feint indicates a second attack angle. Powerful pressure comes from the original fighter.","afterimage support","perfectcell");
@@ -244,7 +244,7 @@
     "goku:ginyu-body":profile("goku",db,"ginyu","wounded borrowed body",[143,119,211,92,56,37,3],
       "Goku in Ginyu's deliberately wounded body keeps his judgment but lacks the physical condition and reserves of his own body.","body-exchange injured","ginyu"),
     "zarbon:monster":profile("zarbon",db,"namek","transformed enforcer",[570,590,521,72,64,20,7],
-      "Zarbon trades his graceful appearance for a bulkier monster form and defeats Vegeta in their first encounter. Vegeta's recovery changes the rematch.","transform brute","zarbon"),
+      "Zarbon trades his graceful appearance for a bulkier monster form and defeats Vegeta in their first encounter. Vegeta's recovery changes the rematch.","transform brute","monsterzarbon"),
   };
 
   fixed(op,[
@@ -277,6 +277,8 @@
   /* Typed contact describes what actually reaches the defender. A mixed
      attack retains components other than a protected material's resistance. */
   const types = {
+    ali:["blunt","blunt","blunt","blunt"],
+    puar:["blunt","blunt","blunt","blunt"],
     luffy:["blunt","blunt","blunt","blunt"], zoro:["slash","slash","slash","slash"],
     nami:["blunt","blunt","blunt","blunt"], sanji:["blunt","blunt","blunt","blunt"],
     buggy:["pierce","pierce","mixed","mixed"], kuro:["slash","slash","slash","slash"],
@@ -411,7 +413,7 @@
     found=resolveForm(base,fixedEra?.[2]||ctx.form,ctx);
     const formChanged=found!==base;
     let sprite=found.sprite;
-    if(!formChanged&&ctx.sprite&&wingNames.has(ctx.name))sprite=ctx.sprite;
+    if(!formChanged&&ctx.sprite&&wingNames.has(ctx.name))sprite=wingSprite(ctx)||ctx.sprite;
     const profileId=formChanged?found.profileId+"#"+(fixedEra?.[2]||ctx.form):found.profileId;
     return {...found,id:wanted,profileId,name:nameOf(wanted,ctx),sprite,reason:found.rationale,techniqueTypes:techniqueTypes(base.id,ctx,base.eraKey,wanted)};
   }
@@ -420,5 +422,21 @@
     const list=histories.get(id)?.map(x=>x.row) || (staticProfiles.has(id)?[staticProfiles.get(id)]:[]);
     return list.map(b=>({key:b.eraKey,label:b.era,profileId:b.profileId,sprite:b.sprite}));
   }
-  root.SagaLore = Object.freeze({build,eras,registerSeries,knownIds:()=>[...new Set([...staticProfiles.keys(),...histories.keys(),...Object.keys(aliases)])]});
+  // Old battle saves predate several explicit transformation sprite names.
+  function formSprite(u) {
+    if (!u?.form) return null;
+    const id = u.fighterId || u.id;
+    if (id === "zarbon" && u.form === "Monster Form") return "monsterzarbon";
+    if (u.kit?.transformSprite) return u.kit.transformSprite;
+    if (id === "goku" && u.form === "Super Saiyan") return "ssjgoku";
+    if (id === "goku" && u.form === "Kaio-ken") return "kaioken";
+    return null;
+  }
+  // Named campaign wings keep their original combat ID in old checkpoints.
+  const wingArtIds=new Set(["shu","rabbitlookout","cranepupil","ninjabrother","babasghost","rrmechanic","scouterrelay","forcescout","forcetech"]);
+  function wingSprite(u) {
+    const profile=wingNames.get(u?.name);
+    return wingArtIds.has(profile?.id) ? profile.sprite : null;
+  }
+  root.SagaLore = Object.freeze({build,eras,registerSeries,formSprite,wingSprite,knownIds:()=>[...new Set([...staticProfiles.keys(),...histories.keys(),...Object.keys(aliases)])]});
 })(typeof window==="undefined"?globalThis:window);

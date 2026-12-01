@@ -41,6 +41,30 @@ SagaRoutes.register({
       intro: "The simulator places Haku beside Sakura on a fogbound bridge. Sasuke and Naruto approach from different angles.",
       tactic: "Place Haku’s Mirror Feint field and keep him within three hexes of it for higher speed. Sakura can guard his position.",
       outro: "A senbon pins the last decoy to the bridge. Sakura steps clear, and Haku lets the mirrors melt."
+    },
+    {
+      id: "twin-poles", title: "Two Poles at Dawn", location: "Training simulator · Diablo Desert",
+      heroes: ["ali","kidgoku"], enemyIds: ["bandityamcha","puar"], arena: 0, field: "fields/arc0.webp",
+      briefArt:"episodes/twin-poles.webp",
+      layout:{
+        map:["...^^.......","....^....^^.",".........^..","..^.........","............","..^^........","..........^.","........^^.."],
+        positions:["5,4","9,4"], rivals:["7,4","8,2"], enemies:["striker","medic"], spirit:70,
+      },
+      intro: "Yamcha scratches a line in the sand. “You have to get past both of us.” Puar turns into a copy of his partner. Goku glances at Ali’s red staff and grins. “Bet you can get there first!”",
+      tactic: "You start with 70 Spirit and Yamcha between two red poles. Open Team and use Twin-Pole Relay, or break formation and rebuild it with Crossing Vault and Meridian Sweep.",
+      outro: "Two red poles cross over the line at once. Puar turns back into himself just in time to hear Goku insist it was a tie."
+    },
+    {
+      id: "blue-footprints", title: "The Footprints Vanish", location: "Training simulator · East Blue docks",
+      heroes: ["ali","nami"], enemyIds: ["raidgunner","reefbrawler"], arena: 11, field: "fields/voyage1.webp",
+      briefArt:"episodes/blue-footprints.webp",
+      layout:{
+        map:["~~~~....^...~~","~~~....^^...~~","~~..........~~","~..^^........~","..............","...~~.......~~","...~~~...^..~~","..~~~~...^^.~~","~~~~~~....~~~~"],
+        positions:["4,4","3,5"], rivals:["7,4","9,2"], enemies:["gunner","striker"], spirit:35,
+      },
+      intro: "A gunner watches the gangway. Nami looks down at the drag marks from a stolen dinghy. Ali taps the wet boards with his pole. For an instant, blue digits show her exactly where his next step will land.",
+      tactic: "Crossing Vault can clear the gunner on the first turn. Use Blue Trace to set up Nami, or land Red Comet Kick from two hexes away.",
+      outro: "The crew recovers the dinghy. Nami asks how long Ali’s blue tracks last. By the time she uncaps her pen, the last digit has faded."
     }
   ]
 });

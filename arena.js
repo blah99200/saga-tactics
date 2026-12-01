@@ -32,11 +32,16 @@
     masenko: ["#ffd651", "cast"],
     rasengan: ["#51d9ff", "dash"],
     chidori: ["#aeb1ff", "dash"],
-    clone: ["#77ddfa", "dash"],
+    clone: ["#77ddfa", "cast"],
     stretch: ["#ffa476", "cast"],
     swords: ["#73efae", "dash"],
     burst: ["#8fd7ff", "cast"],
     strike: ["#ffb45e", "dash"],
+    flash:["#ffe58c","cast"],ward:["#9be1c8","cast"],"tri-beam":["#ffda69","cast"],
+    rocket:["#f4bd66","dash"],kame:["#77d7fa","cast"],echo:["#b6dbea","cast"],
+    hellzone:["#f7ca59","cast"],flame:["#ff975f","cast"],hidden:["#c5d7db","cast"],
+    chain:["#b6cad8","dash"],mist:["#c9dce2","cast"],senbon:["#c2e4ef","cast"],
+    ice:["#a3e8f5","cast"],water:["#92d5e4","cast"],disc:["#f8d458","cast"]
   };
   // Contact points are normalized against the cropped, right-facing attack art.
   const attackHands = {
@@ -286,6 +291,7 @@
     return entry.ready ? entry.img : null;
   }
   function artId(unit, state) {
+    if(window.SagaSignatureCinema?.castArt)return window.SagaSignatureCinema.castArt(state,unit);
     const id = unit.sprite || unit.id;
     if(unit.form&&unit.kit?.transformSprite)return unit.kit.transformSprite;
     if (id === "greatape" && state.tailCut) return "vegeta";
@@ -328,13 +334,13 @@
     bitmap(fieldPath(state));
     for (const u of state.units) {
       const id = artId(u, state);
-      for (const pose of ["idle", "attack", "guard", "charge"])
+      for (const pose of ["idle","attack","guard","charge","grapple","pole","pierce","cannoncharge","beam","beamcharge","masenko",
+        "crosscut","windup","neutral","volley","throw","flash","vault","kick","awaken"])
         paintedFighter(id, pose);
-      if (u.team === "hero" && u.id === "goku" && u.kit?.transform)
-        paintedFighter(
-          u.kit.transform === "Super Saiyan" ? "ssjgoku" : "kaioken",
-          "idle",
-        );
+      if(u.kit?.transform){
+        const next=window.SagaLore?.formSprite?.({...u,form:u.kit.transform})||u.kit.transformSprite||u.loreForm?.sprite;
+        if(next)for(const pose of ["idle","attack","charge","awaken"])paintedFighter(next,pose);
+      }
     }
   }
   const markers = new Map();
@@ -558,19 +564,24 @@
         .map(Number);
       return g.center(coords[0], coords[1]);
     }
-    function handPoint(unit, pos, face, pose) {
+    function handPoint(unit, pos, face, pose, override, force=0) {
       if (!unit) return { x: pos.x + face * 8, y: pos.y - 27 };
       const size = unitScale(unit),
         id = artId(unit, state),
-        anchor = pose === "attack" && attackHands[id];
-      const img = anchor && paintedFighter(id, "attack");
+        anchor = override || window.SagaSignatureCinema?.anchor?.(id,pose) || (pose==="attack" && attackHands[id]);
+      const img = anchor && paintedFighter(id,pose);
       if (!img) return { x: pos.x + face * size * 8, y: pos.y - size * 29 };
       const ratio = img.naturalWidth / img.naturalHeight,
         hh = Math.min(63, 70 / ratio) * size;
       return {
-        x: pos.x + face * (anchor[0] - 0.5) * hh * ratio,
-        y: pos.y + (anchor[1] - 1) * hh + size,
+        x: pos.x + face * (anchor[0] - 0.5) * hh * ratio*(1+.06*force),
+        y: pos.y + ((anchor[1] - 1) * hh + size)*(1-.025*force),
       };
+    }
+    function strikeLocation(start,end,size,phase,text){
+      const pulse=Math.sin(Math.PI*phase),travel=Math.pow(pulse,1.4)*.78;
+      const leap=/Skyfall|Cross-Arm|Div(e|ing)|Vault|Leaping/i.test(text||"")?26:6;
+      return {x:mix(start.x,end.x,travel),y:mix(start.y,end.y,travel)-pulse*size*leap};
     }
     function teamSequence(event, t) {
       if (!event) return null;
@@ -578,18 +589,19 @@
         target = cellPoint(event.to);
       const starts = event.members.map((m) => cellPoint(m.cell));
       const tracks = event.members.map((member, i) => {
+        const slot=member.slot;
         const origin = starts[i],
           other = starts[1 - i];
-        const side =
-          origin.x === other.x ? (i ? -1 : 1) : Math.sign(origin.x - other.x);
+        const side = member.style==="grapple" ? Math.sign(target.x-other.x)||1 :
+          origin.x === other.x ? (slot ? -1 : 1) : Math.sign(origin.x - other.x);
         const gap = member.style === "grapple" ? 0.38 : 0.64;
         const flank = {
           x: target.x + side * g.step * gap,
-          y: target.y + (i ? 0.18 : -0.16) * g.sy,
+          y: target.y + (member.style==="grapple" ? -.04 : slot ? .18 : -.16) * g.sy,
         };
         const distance = Math.hypot(flank.x - origin.x, flank.y - origin.y);
         const lift = Math.min(
-          g.step * (i ? 0.55 : 0.95),
+          g.step * (member.style==="grapple" ? .15 : slot ? .55 : .80),
           distance * 0.35 + g.sy * 0.4,
         );
         function path(v) {
@@ -598,10 +610,9 @@
             y: mix(origin.y, flank.y, v) - Math.sin(v * Math.PI) * lift,
           };
         }
-        const start = i ? 0.24 : 0.17;
+        const start = member.style==="grapple"?.10:slot?.24:.17;
         const travel =
-          event.still || !member.dash
-            ? 0
+          !member.dash ? 0 : event.still ? .96
             : Math.min(
                 ease(during(phase, start, 0.61 + i * 0.05)),
                 1 - ease(during(phase, 0.76, 0.98)),
@@ -612,11 +623,11 @@
           size = unit ? unitScale(unit) : 1;
         const pose =
           event.still || (phase > 0.28 && phase < 0.84)
-            ? "attack"
+            ? member.attackPose
             : phase < 0.28
-              ? "charge"
+              ? member.windupPose
               : "idle";
-        const hand = handPoint(unit, pos, face, pose);
+        const hand = handPoint(unit, pos, face, pose,pose===member.attackPose?member.anchor:null);
         return {
           ...member,
           unit,
@@ -628,7 +639,7 @@
           face,
           size,
           pose,
-          index: i,
+          index: slot,
         };
       });
       const victim = state.units.find((u) => u.cell === event.to);
@@ -920,6 +931,9 @@
       if (!event || !(event.type in lengths)) return 0;
       const actor = event.actor || event.unit,
         name = event.text || "";
+      const unit=state?.units.find(u=>u.id===actor),sig=window.SagaSignatureCinema;
+      const cast=unit && ["strike","blast","beam"].includes(event.type) && sig?.mapPart(unit,event);
+      const published=cast&&sig.style(cast.tag);
       // A forecast can cover several cells. Its visuals follow the actual
       // technique: Yamcha's wolf strike and Nam's falling cross use contact.
       const physical =
@@ -937,6 +951,8 @@
         )
           type = "beam";
       }
+      if(cast?.map && styles[cast.map] && !event.nonDamaging && (published?.map || cast.tag==="clones"))
+        type=styles[cast.map][1]==="dash"?"strike":event.type;
       const still = reduce || !!settings.fast;
       if(type==="reinforcement"){
         const message=event.text||"Reinforcements arrive.";
@@ -957,14 +973,24 @@
         const members = [event.actor, event.partner].map((id, index) => {
           const unit = state?.units.find((u) => u.id === id);
           const key = unit?.fighterId || unit?.sprite || id;
+          const sig=window.SagaSignatureCinema;
+          const part=unit&&sig?.teamPart(event.technique,unit,event.formation);
+          const cast=part&&sig.mapPart(unit,event,part);
           const fallback =
             event.formation === "crossfire" ||
             (event.formation === "tandem" && index === 1)
               ? "burst"
               : "strike";
-          const style = techniques[key] || fallback;
+          const role=cast?.map || techniques[key] || fallback;
+          const style=Object.hasOwn(styles,role)?role:fallback;
+          const skin=unit&&artId(unit,state);
           return {
             id,
+            slot:part?.slot??index,
+            tag:cast?.tag,
+            attackPose:part?sig.attackPose(skin,cast.tag,cast.name,part):"attack",
+            windupPose:part?sig.windupPose(skin,cast.tag):"charge",
+            anchor:cast?.anchor,
             name: unit?.name || id || "Partner",
             cell:
               idOf(index ? event.partnerFrom : event.from) ||
@@ -999,6 +1025,10 @@
       }
       fx.push({
         ...event,
+        visualTag:cast?.tag,
+        mapRole:cast?.map,
+        actionPose:cast&&sig.attackPose(artId(unit,state),cast.tag,cast.name),
+        anchor:cast?.anchor,
         type,
         start: now,
         still,
@@ -1341,15 +1371,8 @@
       if (attack?.type === "strike") {
         const a = cellPoint(attack.from),
           b = cellPoint(attack.to),
-          v = phase(attack),
-          k = Math.pow(Math.sin(v * Math.PI), 1.4);
-        x = mix(a.x, b.x, k * 0.78);
-        y = mix(a.y, b.y, k * 0.78);
-        dy -= k * s * 6;
-        if (
-          /Skyfall|Cross-Arm|Div(e|ing)|Vault|Leaping/i.test(attack.text || "")
-        )
-          dy -= Math.sin(v * Math.PI) * s * 20;
+          pos=strikeLocation(a,b,s,attack.still?.55:phase(attack),attack.text);
+        x=pos.x;y=pos.y;
       }
       if (hurt) {
         dx += Math.sin(phase(hurt) * 24) * (1 - phase(hurt)) * 3;
@@ -1371,6 +1394,7 @@
         dy-=(1-eased)*g.step*.66;
       }
       const track = sequence?.tracks.find((tr) => tr.id === u.id);
+      if(track?.style==="hidden")return;
       if (track) {
         x = track.pos.x;
         y = track.pos.y;
@@ -1378,7 +1402,12 @@
         dy = 0;
         face = track.face;
       }
-      const id = artId(u, state),
+      let id=artId(u,state);
+      if(transform && !transform.still && phase(transform)<.48 && transform.formChange?.fromSprite){
+        const old=transform.formChange.fromSprite;
+        id=window.SagaSignatureCinema?.castArt(state,{...u,form:null,sprite:old,lore:null},null)||old;
+      }
+      const
         empowered = id === "kaioken" || id === "ssjgoku";
       const golden = id === "ssjgoku";
       const redFlare=state.wavesDirector && u.fighterId==="geninnaruto" && state.wavesDirector.flareThrough>=state.round;
@@ -1446,9 +1475,10 @@
       const pose = track
         ? track.pose
         : attack
-          ? "attack"
+          ? attack.actionPose||"attack"
           : u.guard || guardAtFeet
             ? "guard"
+            : transform && ["futuretrunks","teengohan"].includes(u.fighterId) ? "awaken"
             : charge || transform || allyCast
               ? "charge"
               : "idle";
@@ -1633,6 +1663,7 @@
         ctx.ellipse(origin.x, origin.y + 1, radius, 3.5 * size, 0, 0, TAU);
         ctx.stroke();
         if (event.still) {
+          if(["ward","hidden","grapple","flash","echo","mist"].includes(tr.style))continue;
           ctx.setLineDash([3, 4]);
           trace(
             (v) => flightPoint(tr.hand, aim, v, g.sy * (tr.index ? -0.4 : 0.6)),
@@ -1659,7 +1690,7 @@
           color,
           1.6 * size,
         );
-        const pic = tr.unit && paintedFighter(artId(tr.unit, state), "attack");
+        const pic = tr.unit && paintedFighter(artId(tr.unit,state),tr.attackPose||"attack");
         if (!pic) continue;
         const ratio = pic.naturalWidth / pic.naturalHeight,
           hh = Math.min(63, 70 / ratio) * size,
@@ -1679,7 +1710,56 @@
       }
       ctx.restore();
     }
+    // The field and the cutaway use the same specialist drawings at their
+    // respective sprite scales. The event remains the source of hit results.
+    function projectedSignature(tr,scene) {
+      const library=window.SagaSignatureCinema;
+      if(!library)return false;
+      const artistId={flash:"solar-flare",ward:"escort",rocket:"rocket-fist",chain:"chain",mist:"mist",senbon:"senbon",
+        ice:"ice-mirrors",water:"water-dragon","tri-beam":"tri-beam",hellzone:"hellzone",echo:"afterimage",
+        windmill:"windmill",grapple:"hold",hidden:"hidden-man"}[tr.style];
+      const artist=library.style(artistId);
+      const custom=library.style(tr.tag)?.mapDraw;
+      if(!custom&&!artist&&tr.style!=="clone")return false;
+      const sz=tr.size*57,evt=scene.event;
+      function body(track){
+        const image=track.unit&&paintedFighter(artId(track.unit,state),track.pose||"attack");
+        const idle=track.unit&&paintedFighter(artId(track.unit,state),"idle");
+        return {unit:track.unit,style:track.tag,slot:track.index,hand:track.hand,x:track.pos.x,y:track.pos.y,
+          homeX:track.origin.x,homeY:track.origin.y,height:track.size*57,widthCap:track.size*68,face:track.face,
+          image,model:{images:{attack:image,idle}},angle:0,alpha:1};
+      }
+      const actors=scene.tracks.map(body),a=actors[scene.tracks.indexOf(tr)];
+      const victim=state.units.find(u=>u.hp>0&&u.cell===evt.to),dest=cellPoint(evt.to);
+      function sprite(c,b,x=b.x,y=b.y,alpha=1){
+        if(!b.image||alpha<=0)return;
+        const aspect=b.image.naturalWidth/b.image.naturalHeight,hh=Math.min(b.height,b.widthCap/aspect);
+        c.save();c.globalAlpha=alpha;c.translate(x,y);c.rotate(b.angle||0);c.scale(b.face,1);
+        c.drawImage(b.image,-hh*aspect/2,-hh,hh*aspect,hh);c.restore();
+      }
+      const tools={sprite,hand:u=>u.hand,ellipse:(c,x,y,rx,ry,col)=>ellipse(c,col,x,y,rx,ry),
+        polygon:(c,pts,col)=>poly(c,col,pts.flatMap(p=>[p.x,p.y])),
+        stroke:(c,pts,col,w)=>line(c,col,pts.flatMap(p=>[p.x,p.y]),w),
+        ribbon:(c,start,end,lo,hi,arc,col,w)=>trace(q=>flightPoint(start,end,q,arc),lo,hi,col,w)};
+      const still=evt.still,p=still?.67:scene.phase;
+      if(!custom&&tr.style==="clone"){
+        for(let i=0;i<3;i++){
+          const k=still?.42+i*.15:ease(during(p,.13+i*.07,.67+i*.04));
+          if(k<=0||k>=1)continue;
+          const pp=flightPoint(tr.origin,dest,k,sz*(.12+.19*i));
+          sprite(ctx,{...a,height:a.height*(.66+.07*i)},pp.x+tr.face*(i-1)*sz*.07,pp.y+(i-1)*sz*.09,.68);
+        }
+        return true;
+      }
+      const frame={c:ctx,g:tools,p,still,t:still?1.3:scene.phase*1.65,size:sz,w:g.w,h:g.h,
+        aim:scene.aim,actors,defenders:[],target:victim?{unit:victim,homeY:dest.y}:null,
+        beat:{name:evt.technique||evt.text,hits:[],kos:[],following:[]},scene:{before:state,event:evt},
+        connected:!evt.nonDamaging&&evt.amount>0};
+      (custom||artist.draw)(frame,a);
+      return true;
+    }
     function shootFinisher(tr, scene) {
+      if(projectedSignature(tr,scene))return;
       const { aim, phase, event } = scene,
         still = event.still;
       const p = still ? 0.63 : phase,
@@ -1698,7 +1778,7 @@
         ellipse(ctx,"#47566a",0,0,1.6*sz,1.6*sz);ctx.restore();return;
       }
       // Charge gathers at each fighter's own hand, including stationary supports.
-      if (p < 0.38) {
+      if (p < 0.38 && !tr.dash && !["stretch","pole"].includes(tr.style)) {
         const v = during(p, 0, 0.38),
           rad = (2 + 5 * v) * sz;
         glowOrb(tr.hand, rad, col);
@@ -1738,7 +1818,7 @@
           tr.style === "capsule"
             ? Math.max(0, head - 0.32)
             : ease(during(p, 0.7, 0.84));
-      if (!tr.dash || still) {
+      if (!tr.dash && !["stretch","pole"].includes(tr.style)) {
         const width =
           (tr.style === "spiral"
             ? 2.7
@@ -1780,6 +1860,8 @@
         trace(spin, tail, head, "#efb3ff", 2.3 * sz);
         trace(path, tail, head, "#ffea76", 1.5 * sz);
       } else if (tr.style === "stretch") {
+        trace(path,tail,head,"#ad635a",5.8*sz);
+        trace(path,tail,head,"#ecaf85",4.7*sz);
         ellipse(ctx, "#8e4f47", point.x, point.y, 5.6 * sz, 4.6 * sz);
         ellipse(
           ctx,
@@ -1803,7 +1885,7 @@
           [tr.hand.x, tr.hand.y - 0.7, reach.x, reach.y - 0.7],
           2.1 * sz,
         );
-      } else if (tr.style === "rasengan" || tr.style === "clone") {
+      } else if (tr.style === "rasengan") {
         glowOrb(tr.hand, 6 * sz, col);
         ctx.save();
         ctx.translate(tr.hand.x, tr.hand.y);
@@ -1862,6 +1944,7 @@
       ctx.restore();
     }
     function finishImpact(scene) {
+      if(scene.event.nonDamaging||scene.event.technique==="Double Shuriken Throw")return;
       const p = scene.event.still ? 0.72 : scene.phase,
         k = during(p, 0.6, 0.96);
       if (k <= 0 || k >= 1) return;
@@ -2028,7 +2111,20 @@
           /Destructo Disc/.test(name) ||
           (who === "krillin" && f.type === "beam");
       const dir = Math.sign(b.x - a.x) || (enemy ? -1 : 1);
-      const fire = handPoint(caster, a, dir, "attack");
+      const pose=f.actionPose||"attack";
+      const fire = handPoint(caster,a,dir,pose,f.anchor,Math.sin(Math.PI*pr));
+      if(caster && f.mapRole && styles[f.mapRole] && ["strike","blast","beam"].includes(f.type)){
+        const dash=styles[f.mapRole][1]==="dash";
+        const pos=f.type==="strike"?strikeLocation(a,b,cs,f.still?.55:pr,f.text):a;
+        const tr={style:f.mapRole,tag:f.visualTag,size:cs,color:styles[f.mapRole][0],dash,origin:a,pos,pose,index:0,unit:caster,
+          face:dir,hand:handPoint(caster,pos,dir,pose,f.anchor,Math.sin(Math.PI*pr))};
+        const scene={event:f,phase:pr,aim:{x:b.x,y:b.y-scale*24},target:b,tracks:[tr]};
+        if(projectedSignature(tr,scene))return;
+        // Explicit custom-map recipes use their declared choreography.
+        if(window.SagaSignatureCinema?.style(f.visualTag)?.map || ["stretch","pole","kick","swords","rasengan","chidori"].includes(f.mapRole)){
+          shootFinisher(tr,scene);return;
+        }
+      }
       const ax = isMouth ? a.x + dir * cs * 11 : fire.x,
         ay = isMouth ? a.y - cs * 34 : fire.y,
         bx = b.x,

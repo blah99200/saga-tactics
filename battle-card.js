@@ -37,7 +37,10 @@ window.SagaBattleCard = (() => {
     }
   }
   function sprite(u, s) {
-    if (u.form && u.kit?.transformSprite) return u.kit.transformSprite;
+    if ((u.fighterId || u.id) === "ali" && u.hp > 0 && s.phase === "won") return "ali-victory";
+    if (window.SagaSignatureCinema?.castArt) return window.SagaSignatureCinema.castArt(s,u);
+    const form = window.SagaLore?.formSprite(u);
+    if (form) return form;
     const id = u.sprite || u.fighterId || u.id;
     if (id === "goku") {
       if (u.form === "Super Saiyan") return "ssjgoku";

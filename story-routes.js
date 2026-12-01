@@ -78,6 +78,17 @@ window.SagaRoutes = (() => {
     if (!retry && prior?.phase === "player" && index(prior) === i) return prior;
     const m = r.stages[i];
     if (r.create) return r.create(m, i, p);
+    if (key === "trials" && m.layout) {
+      const layout=m.layout, map=layout.map;
+      const state=DBEngine.createOperation({
+        id:m.id,title:m.title,location:m.location,arena:m.arena,field:m.field,
+        width:map[0].length,height:map.length,map,limit:12,goal:{type:"clear"},
+        heroes:m.heroes.map((fighter,j)=>({fighter,cell:layout.positions[j]})),
+        waves:[{name:"Sparring partners",enemies:m.enemyIds.map((fighter,j)=>({fighter,cell:layout.rivals[j],role:layout.enemies[j]}))}],
+      },{routeKey:key,routeIndex:i,profile:p});
+      state.rage=layout.spirit;
+      return state;
+    }
     const s = DBEngine.createExhibition({
         heroes: m.heroes,
         enemies: m.enemyIds,

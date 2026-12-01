@@ -295,7 +295,7 @@
           fighterId: w.sprite,
           name: w.name,
           team: "enemy",
-          sprite: w.sprite,
+          sprite: root.SagaLore?.wingSprite(w) || w.sprite,
           role: w.role,
           kit: {},
           cell: places[4 + n],
@@ -388,15 +388,17 @@
     const s=build(mission.arena,null,mission.heroes.map(h=>h.fighter),[mission.waves[0].enemies[0].fighterId],true);
     const isBranch=options.routeKey==="breakwater";
     const isBuu=options.routeKey==="buu";
-    const catalog=isBuu?root.SAGA_BUU:isBranch?root.SagaBranch?.stages:root.SAGA_CHRONICLE;
+    const isTrial=options.routeKey==="trials";
+    const catalog=isTrial?root.SagaRoutes?.get("trials")?.stages:isBuu?root.SAGA_BUU:isBranch?root.SagaBranch?.stages:root.SAGA_CHRONICLE;
     const found=catalog?.findIndex(op=>op.id===mission.id)??-1;
     if(isBranch && found<0)throw new Error("Unknown Breakwater mission.");
     if(isBuu && found<0)throw new Error("Unknown Majin Buu mission.");
+    if(isTrial && !catalog?.[found]?.layout)throw new Error("Unknown field exercise.");
     if(options.routeIndex!=null && options.routeIndex!==found)
       throw new Error("The operation does not match that journal entry.");
     if(options.simulation)s.simulation=true;
     else if(found>=0){
-      s.routeKey=isBuu?"buu":isBranch?"breakwater":"chronicle";
+      s.routeKey=isTrial?"trials":isBuu?"buu":isBranch?"breakwater":"chronicle";
       s.routeIndex=found;
     }
     ops.deploy(s,mission,makeUnit,distance);
@@ -462,7 +464,7 @@
     const builds=s.units.map(u=>{
       const canonical=s.exhibition?library.get(u.fighterId||u.id):null;
       const kit=canonical?{...canonical.kit}:{...u.kit};
-      if (u.fighterId === "zarbon") Object.assign(kit,{transform:"Monster Form",strain:0});
+      if (u.fighterId === "zarbon") Object.assign(kit,{transform:"Monster Form",transformSprite:"monsterzarbon",strain:0});
       const intrinsic=loreSnapshot(s,u,u.form);
       const ascended=kit.transform?loreSnapshot(s,u,kit.transform):null;
       return {kit,intrinsic,ascended};
@@ -1444,7 +1446,7 @@
       } else if (m.id === "grapple" && !unit(s, s.roles.finisher)?.ap) {
         m.reason = "Your partner needs an unused activation.";
       }
-      if (m.id === "blast" && u.kit.lunge)
+      if (m.id === "blast" && u.kit.lunge && !u.kit.poleFootwork)
         m.description =
           "Rush in and return to your hex. Mark the target for an ally.";
       m.enabled = !m.reason;
@@ -1514,7 +1516,7 @@
     add(
       "strike",
       k.strike,
-      "Close attack. Recover 1 Ki on contact." +
+      (k.poleFootwork ? "Sweep the target one open hex toward your nearest teammate on a damaging hit. Recover 1 Stamina on contact." : "Close attack. Recover 1 Ki on contact.") +
         (timing(s) ? " First strike deals +5 damage." : ""),
       0,
       melee,
@@ -1525,7 +1527,7 @@
     add(
       "blast",
       k.blast,
-      (k.lunge ? "Leap beside the target. " : "") +
+      (k.poleFootwork ? "Vault to the far side if a landing is open, even on a miss. " : k.lunge ? "Leap beside the target. " : "") +
         "Set up an ally’s next hit on this foe (+8 damage).",
       1,
       burst,
@@ -1953,6 +1955,10 @@
     } else {
       v.markedBy = u.id;
       v.markBonus = 16;
+      if (k.poleFootwork) {
+        event(events,"blast",u.id,u.cell,v.cell,u.name + " draws a Blue Trace around " + v.name + ".");
+        Object.assign(events.at(-1),{technique:k.supportName,targetId:v.id,nonDamaging:true});
+      }
       event(
         events,
         "objective",
@@ -1963,14 +1969,41 @@
       );
     }
   }
+  // Forecast and execution choose the same empty hex without consuming a roll.
+  function poleStep(s, u, v, id) {
+    if (!u?.kit.poleFootwork || !v || !["blast","strike"].includes(id)) return null;
+    const open = s.cells.filter(c => distance(c.id,v.cell) === 1 && !at(s,c.id) && !(c.opTile?.type === "prison" && c.opTile.active));
+    if (id === "blast") {
+      const span = distance(u.cell,v.cell);
+      const [ax,ay] = coord(u.cell), [bx,by] = coord(v.cell);
+      const deviation = c => {
+        const [cx,cy] = coord(c.id);
+        return Math.abs((cx-bx)*(by-ay) - (cy-by)*(bx-ax));
+      };
+      const landing = !u.moveLocked && !(u.pinnedThrough >= s.round) &&
+        open.filter(c => distance(u.cell,c.id) === span + 1).sort((a,b) => deviation(a)-deviation(b))[0];
+      return {kind:"vault", to:landing?.id || null};
+    }
+    const partner = living(s,u.team).filter(a => a.id !== u.id).sort((a,b) => distance(a.cell,v.cell)-distance(b.cell,v.cell))[0];
+    const landing = partner && open.find(c => distance(partner.cell,c.id) < distance(partner.cell,v.cell));
+    return {kind:"sweep", to:landing?.id || null, partner:partner?.name};
+  }
   function attack(s, u, v, m, events) {
     const id = m.id,
       from = u.cell,
       roll = rolled(s, u, m, v, projected(s, u, m, v) > 0),
       damage = projected(s, u, m, v, roll.multiplier),
       hadMark = v.markedBy && v.markedBy !== u.id;
+    const pole = poleStep(s,u,v,id);
+    if (pole?.kind === "vault" && pole.to) {
+      u.cell = pole.to;
+      u.moved = true;
+      event(events,"move",u.id,from,pole.to,u.name + " vaults over " + v.name + ".");
+      collect(s,u,events);
+      if (s.phase !== "player") return;
+    }
     if (
-      !s.sortie &&
+      !u.kit.poleFootwork && !s.sortie &&
       id === "blast" &&
       u.kit.lunge &&
       distance(u.cell, v.cell) > 1
@@ -2000,6 +2033,7 @@
             : "blast";
     event(events, fx, u.id, u.cell, v.cell, u.name + " uses " + m.name + ".");
     Object.assign(events.at(-1), { technique: m.name, targetId: v.id });
+    if (pole?.kind === "vault") events.at(-1).poleLanding = pole.to;
     if(m.id==="supportshot")Object.assign(events.at(-1),{supportOrder:"attack",lead:s.active});
     if (!roll.landed) {
       event(
@@ -2034,7 +2068,12 @@
     if (roll.critical) events.at(-1).critical = true;
     pinWithTriBeam(s,u,v,m,events);
     tailOpening(s,u,v,m,events);
-    if (u.cell !== from) collect(s, u, events);
+    if (u.cell !== from && !pole) collect(s, u, events);
+    if (pole?.kind === "sweep" && pole.to && damage > 0 && v.hp > 0) {
+      const before = v.cell;
+      v.cell = pole.to;
+      event(events,"move",v.id,before,v.cell,u.name + " hooks " + v.name + " toward " + pole.partner + ".");
+    }
     if (hadMark) {
       v.markedBy = null;
       v.markBonus = 0;
@@ -2466,10 +2505,13 @@
     if(dice)projectedState.rolls=dice;
     return choices.map(c=>{
       const pilot=unit(s,c.partner),onMiss=supportRisk(s,pilot,target,c.weapon);
-      const onHit=projectedTarget.hp && projectedState.phase==="player"
+      const inRange=distance(pilot.cell,projectedTarget.cell)<=c.range;
+      const onHit=projectedTarget.hp && projectedState.phase==="player" && inRange
         ? supportRisk(projectedState,unit(projectedState,pilot.id),projectedTarget,c.weapon) : null;
       const {weapon,...publicChoice}=c;
-      return {...publicChoice,onHit,onMiss};
+      const holdReason=!projectedTarget.hp ? "The opening hit defeats the target." : !inRange
+        ? "The opening hit moves the target out of range." : "The opening action completes the operation.";
+      return {...publicChoice,onHit,onMiss,...(!onHit?{holdReason}:{})};
     });
   }
   function coverChoices(s,ward,t) {
@@ -3094,6 +3136,7 @@
       );
     }
     if (id === "transform") {
+      const previousSprite=u.lore?.sprite||u.sprite;
       s.form = u.form = u.kit.transform;
       s.rage = 0;
       if(s.lore && u.loreForm){
@@ -3112,6 +3155,11 @@
         here,
         u.name + " unleashes " + u.form + "!",
       );
+      const sprite = root.SagaLore?.formSprite?.(u) || u.kit.transformSprite || u.lore?.sprite ||
+        (u.id==="goku" && u.form==="Kaio-ken" ? "kaioken" :
+         u.id==="goku" && u.form==="Super Saiyan" ? "ssjgoku" : u.sprite);
+      Object.assign(events.at(-1),{technique:u.form,targetId:u.id,
+        formChange:{fighterId:u.fighterId||u.id,fromSprite:previousSprite,sprite,name:u.name,form:u.form,hp:u.hp,maxHp:u.maxHp}});
     }
     if (id === "grapple") {
       s.held = true;
@@ -3147,7 +3195,7 @@
     else if (m.strength&&!m.buuOrder) attack(s, u, v, m, events);
     if(followUp && s.phase==="player" && v.hp){
       const partner=unit(s,followUp.partner);
-      if(partner?.hp && partner.supportRound!==s.round && partner.ki>=followUp.cost){
+      if(partner?.hp && partner.supportRound!==s.round && partner.ki>=followUp.cost && distance(partner.cell,v.cell)<=followUp.range){
         commitSupport(s,partner,followUp.cost);
         payTriBeamCost(s,partner,followUp.weapon,events);
         event(events,"objective",partner.id,partner.cell,v.cell,partner.name+" follows with "+followUp.technique+".");
@@ -3181,6 +3229,7 @@
     linkImpact,
     soloImpact,
     combatOdds,
+    poleStep,
     threatOdds,
     deploy,
     pairTechnique,

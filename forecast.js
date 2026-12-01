@@ -15,6 +15,11 @@ window.SagaForecast = (() => {
     const attacker = state.units.find((u) => u.id === state.active),
       target = state.units.find((u) => u.hp > 0 && u.cell === cell);
     const primary = DBEngine.preview(state, move.id, cell);
+    const motion = DBEngine.poleStep(state,attacker,target,move.id);
+    const hex = id => { const [q,r] = id.split(",").map(Number); return String.fromCharCode(65+q)+(r+1); };
+    const movement = !motion ? "" : motion.kind === "vault"
+      ? motion.to ? "Ali lands on "+hex(motion.to)+" even if the opponent evades." : "No open landing behind this rival. Ali strikes from his hex."
+      : motion.to ? "On a damaging hit, a surviving target moves to "+hex(motion.to)+" toward "+motion.partner+"." : "The target holds this hex. An ally and an open approach are needed for the sweep.";
     const regained = DBEngine.absorption?.(state, move.id, cell) || 0;
     const odds = state.rolls && DBEngine.combatOdds(state, move.id, cell);
     const steps =
@@ -111,6 +116,7 @@ window.SagaForecast = (() => {
       "</div>" +
       (state.lore&&attacker.lore&&target?.lore?'<details class="forecast-profile"><summary>Incarnations and combat stats</summary><p><b>'+clean(attacker.name)+'</b> · '+clean(attacker.lore.era)+' · '+attacker.lore.power+' power · '+attacker.lore.speed+' speed</p><p><b>'+clean(target.name)+'</b> · '+clean(target.lore.era)+' · '+target.lore.durability+' durability · '+target.lore.speed+' speed</p></details>':"")+
       chain +
+      (movement ? '<div class="briefline"><b>POLE FOOTWORK</b>'+clean(movement)+'</div>' : "") +
       (regained
         ? '<div class="briefline"><b>ENERGY ABSORPTION</b>' +
           clean(target.name) +

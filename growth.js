@@ -29,6 +29,10 @@
   // capstone. Technique names describe practice within the existing kit.
   const lane=(label,key,a,b,c)=>({label,key,names:[a,b,c]});
   const trees={
+    acrobat:[
+      lane("Pole control","assault","Balanced grip","Hook and sweep","Meridian master"),
+      lane("Vault footwork","endurance","Soft landing","Airborne recovery","Red Comet follow-through"),
+      lane("Blue Trace","support","Signal the opening","Read a second line","Relay captain")],
     turtle:[
       lane("Martial form","assault","Balanced stance","Combination timing","Unbroken combination"),
       lane("Ki projection","volley","Breath control","Measured release","Focused wave"),
@@ -95,6 +99,7 @@
       lane("Kitchen stamina","reserve","Paced effort","Recover breath","Service reserve")]
   };
   const discipline=id=>({
+    ali:"acrobat",
     bulma:"engineer",dende:"healer",piccolo:"namek",nail:"namek",vegeta:"saiyan",futuretrunks:"saiyan",
     android16:"android",android17:"android",android18:"android",naruto:"naruto",sasuke:"sasuke",sakura:"sakura",kakashi:"kakashi",haku:"haku",
     luffy:"rubber",zoro:"sword",nami:"navigator",sanji:"cook",mrsatan:"champion"

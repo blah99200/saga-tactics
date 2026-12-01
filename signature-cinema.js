@@ -4,6 +4,7 @@
 window.SagaSignatureCinema = (() => {
   const bindings = new Map(),
     styles = new Map(),
+    teams = new Map(),
     packs = new Set();
   const key = (fighter, name) =>
     fighter + "\u0000" + String(name).trim().toLowerCase();
@@ -34,15 +35,128 @@ window.SagaSignatureCinema = (() => {
           pending.set(ref, row.style);
         }
     }
+    const teamParts = new Map();
+    for (const team of pack.teams || []) {
+      const name = String(team.name || "").trim().toLowerCase();
+      if (!name || teams.has(name) || teamParts.has(name) || team.parts?.length !== 2)
+        return false;
+      const cast = new Map();
+      for (const [slot, part] of team.parts.entries()) {
+        if (!part.fighter || !part.style || cast.has(part.fighter)) return false;
+        const anchor = part.anchor;
+        if (anchor && (!Array.isArray(anchor) || anchor.length !== 2 ||
+          !anchor.every(value => Number.isFinite(value) && value >= 0 && value <= 1))) return false;
+        cast.set(part.fighter, Object.freeze({...part, slot, anchor:anchor && Object.freeze([...anchor])}));
+      }
+      teamParts.set(name,cast);
+    }
     packs.add(pack.id);
     for (const [id, style] of additions)
       styles.set(id, Object.freeze({ ...style }));
     for (const [ref, style] of pending) bindings.set(ref, style);
+    for (const [name, cast] of teamParts) teams.set(name,cast);
     return true;
   }
   const resolve = (fighter, technique) =>
     bindings.get(key(fighter, technique)) || null;
   const style = (id) => styles.get(id);
+  const indexed = key => !!window.SAGA_ASSETS?.[key] || window.SAGA_ASSET_INDEX?.has?.(key) || window.SAGA_SPRITE_FRAMES?.includes(key);
+  function castArt(s, u, form=u.form) {
+    const id=u.fighterId || u.id, base=u.sprite || id;
+    if(base==="namekfrog")return base;
+    if(s.tailCut && (id==="greatape"||base==="greatape"))return "vegeta";
+    const recordedForm = form && window.SagaLore?.formSprite?.(form===u.form?u:{...u,form});
+    if(recordedForm)return recordedForm;
+    if(id==="zarbon" && form==="Monster Form")return "monsterzarbon";
+    if(form && u.kit?.transformSprite)return u.kit.transformSprite;
+    if(form==="Kaio-ken" && id==="goku")return "kaioken";
+    if(form==="Super Saiyan" && id==="goku")return "ssjgoku";
+    if(!form && !s.exhibition && s.chapter===35 && id==="goku" && indexed("sprites/namekawakeninggoku.webp"))return "namekawakeninggoku";
+    const namedWing=window.SagaLore?.wingSprite?.(u);
+    if(namedWing)return namedWing;
+    if(u.lore?.known && u.lore.sprite)return u.lore.sprite;
+    if(!s.exhibition && id==="goku" && base==="goku"){
+      if(Number.isInteger(s.chapter))return s.chapter<3?"kidgoku":s.chapter<17?"kidturtle":"goku";
+      if(s.base<4)return s.base===0?"kidgoku":"kidturtle";
+    }
+    if(!s.exhibition && s.mission?.arcIndex>=6 && s.mission.arcIndex<=8 && ["gohan","krillin"].includes(base))
+      return "namek"+base;
+    return base;
+  }
+  function teamPart(name, unit, formation) {
+    const id=unit.fighterId || unit.id;
+    const declared=teams.get(String(name||"").toLowerCase())?.get(id);
+    if(declared){
+      // The adult stopped carrying his childhood staff when he entered the 23rd tournament.
+      if(name==="Capsule Slingshot" && id==="goku" && !/pole/i.test(unit.kit?.strike||""))
+        return {...declared,style:"rush",map:"palm",pose:"idle"};
+      return declared;
+    }
+    const kit=unit.kit||{};
+    if(id==="dende"||unit.lore?.traits?.includes("support-only"))return {style:"escort",map:"ward",pose:"guard"};
+    const slot=formation==="pincer"?"strike":formation==="crossfire"?"beam":kit.ranged||kit.medic?"blast":"strike";
+    return {technique:kit[slot]||"",weapon:slot};
+  }
+  function attackPose(art, styleId, technique, part) {
+    if(part?.pose)return part.pose;
+    const published=style(styleId);
+    if(published?.pose || published?.framePose)return published.pose||published.framePose;
+    if(styleId==="hold" && ["goku","kaioken","ssjgoku"].includes(art))return "grapple";
+    if(styleId==="pole" && art==="kidturtle")return "pole";
+    if(styleId==="spiral" && ["piccolo","kamiccolo"].includes(art))return "pierce";
+    if(styleId==="masenko" && ["gohan","namekgohan"].includes(art))return "masenko";
+    if(styleId==="solar-flare" && ["krillin","namekkrillin"].includes(art))return "flash";
+    if(art==="ssj2awakened" && /kamehameha/i.test(technique||""))return "beam";
+    if(["futuretrunks","ssjtrunks"].includes(art) && /burning attack|finish buster/i.test(technique||""))return "beam";
+    if(art==="zoro" && ["swords","oni-giri"].includes(styleId))return styleId==="oni-giri"?"crosscut":"attack";
+    if(art==="luffy" && styleId==="rubber")return "windup";
+    if((art==="naruto"&&["clones","rasengan"].includes(styleId)) || (art==="sasuke"&&styleId==="lightning"))return "neutral";
+    return "attack";
+  }
+  function windupPose(art,styleId){
+    if(styleId==="spiral"&&["piccolo","kamiccolo"].includes(art))return "cannoncharge";
+    if(art==="ssj2awakened"&&styleId==="kame")return "beamcharge";
+    if(styleId==="hold"||styleId==="clones"||styleId==="rubber")return "idle";
+    return "charge";
+  }
+  // Normalized emission points on the right-facing, tightly cropped cel.
+  // A custom guest can instead declare its own anchor on a style or team part.
+  const anchors={
+    "goku-grapple":[.86,.41],"kaioken-grapple":[.86,.41],"ssjgoku-grapple":[.89,.41],
+    "piccolo-pierce":[.97,.20],"kamiccolo-pierce":[.97,.18],
+    "piccolo-cannoncharge":[.76,.15],"kamiccolo-cannoncharge":[.58,.16],
+    "kidturtle-pole":[.98,.71],"gohan-masenko":[.82,.13],"namekgohan-masenko":[.80,.13],
+    "ssj2awakened-beam":[.94,.36],"ssj2awakened-beamcharge":[.15,.55],
+    "futuretrunks-beam":[.85,.32],"ssjtrunks-beam":[.85,.32],
+    "zoro-crosscut":[.74,.31],"luffy-windup":[.77,.42],"naruto-neutral":[.29,.45],"sasuke-neutral":[.94,.24],
+    "krillin-flash":[.59,.18],"namekkrillin-flash":[.65,.18],"android18-volley":[.96,.24],
+    "geninsasuke-throw":[.94,.28],"tien-attack":[.74,.20],"futuretrunks-attack":[.97,.35],"ssjtrunks-attack":[.97,.35]
+  };
+  const anchor=(art,pose)=>anchors[art+"-"+pose];
+  const mapStyles={
+    kame:"kame",gold:"burst",masenko:"masenko",spiral:"spiral",disc:"disc",galick:"burst",rubber:"stretch",
+    swords:"swords",pole:"pole",rush:"palm",clones:"clone",lightning:"chidori",flame:"flame","tri-beam":"tri-beam",
+    "oni-giri":"swords","water-dragon":"water","ice-mirrors":"ice",senbon:"senbon",windmill:"windmill","hidden-man":"hidden"
+  };
+  function mapPart(unit,event,part){
+    const name=part?.technique || event.technique || String(event.text||"").match(/\buses (.+?)[!.]?$/i)?.[1] || "";
+    let tag=part?.style||resolve(unit.fighterId||unit.id,name);
+    if(!tag){
+      if(/shadow clone/i.test(name)&&["naruto","geninnaruto"].includes(unit.fighterId))tag="clones";
+      else if(/kamehameha/i.test(name))tag="kame";
+      else if(/special beam|demon cannon/i.test(name))tag="spiral";
+      else if(/masenko/i.test(name))tag="masenko";
+      else if(/gum.gum/i.test(name))tag="rubber";
+      else if(/power pole|pole vault/i.test(name))tag="pole";
+      else if(/burning attack|finish buster/i.test(name))tag="gold";
+      else if(/chidori|lightning blade/i.test(name))tag="lightning";
+      else if(/rasengan/i.test(name) && unit.fighterId==="naruto")tag="rasengan";
+      else if(part)tag=part.weapon==="strike"?"rush":"beam";
+    }
+    const published=style(tag);
+    return {tag,name,map:part?.map||published?.map||mapStyles[tag]||
+      (part ? part.weapon==="strike"?"palm":"burst" : ""),anchor:part?.anchor||published?.anchor};
+  }
   const clamp = (x, lo = 0, hi = 1) => Math.max(lo, Math.min(hi, x));
   const span = (p, a, b) => clamp((p - a) / (b - a));
   const ease = (n) => n * n * (3 - 2 * n),
@@ -906,8 +1020,102 @@ window.SagaSignatureCinema = (() => {
         redFlare(f, a);
     }
   }
+  function solarFlare(f,a){
+    const k=f.still?.7:Math.sin(Math.PI*span(f.p,.14,.59));
+    if(k<=0)return;
+    const {c,g,size}=f,at=g.hand(a),r=size*(.18+.25*k);
+    const glaze=c.createRadialGradient(at.x,at.y,1,at.x,at.y,r);
+    glaze.addColorStop(0,"#fffeddcc");glaze.addColorStop(.36,"#ffe27571");glaze.addColorStop(1,"#fff29c00");
+    c.fillStyle=glaze;c.fillRect(at.x-r,at.y-r,r*2,r*2);
+    for(let i=0;i<16;i++){
+      const angle=i*TAU/16+.11,dx=Math.cos(angle),dy=Math.sin(angle),end=r*(i%2?.79:1.09);
+      g.polygon(c,[P(at.x+dx*r*.12-dy*size*.013,at.y+dy*r*.12+dx*size*.013),
+        P(at.x+dx*end,at.y+dy*end),P(at.x+dx*r*.16+dy*size*.012,at.y+dy*r*.16-dx*size*.012)],"#fff9ccba");
+    }
+  }
+  function guarding(f,a){
+    const {c,p,size}=f,k=f.still?.8:Math.sin(Math.PI*span(p,.18,.9));
+    if(k<=0)return;
+    c.save();c.strokeStyle="#b1e7dcaa";c.lineWidth=size*.012;c.beginPath();
+    c.ellipse(a.x,a.y-size*.41,size*.30,size*(.43+.035*k),0,a.face<0?1.8:-1.3,a.face<0?4.45:1.3);c.stroke();c.restore();
+  }
+  function chained(f,a){
+    if(a.slot!==0)return;
+    const other=f.actors.find(u=>u!==a),{c,g,p,aim,size,still}=f;
+    if(!other||p<.17||p>.94)return;
+    const start=g.hand(a),end=g.hand(other),pull=still?.9:ease(span(p,.20,.60))*(1-ease(span(p,.81,.95)));
+    const bend=P(lerp((start.x+end.x)/2,aim.x,pull),lerp((start.y+end.y)/2,aim.y+size*.09,pull));
+    const path=q=>{
+      const x=1-q;return P(x*x*start.x+2*x*q*bend.x+q*q*end.x,
+        x*x*start.y+2*x*q*bend.y+q*q*end.y+Math.sin(q*Math.PI)*size*.12*(1-pull));
+    };
+    const n=Math.max(12,Math.min(40,Math.round((Math.hypot(bend.x-start.x,bend.y-start.y)+Math.hypot(end.x-bend.x,end.y-bend.y))/(size*.044))));
+    for(let i=0;i<n;i++){
+      const left=path(i/n),right=path((i+1)/n),xx=(left.x+right.x)*.5,yy=(left.y+right.y)*.5;
+      c.save();c.translate(xx,yy);c.rotate(Math.atan2(right.y-left.y,right.x-left.x));c.scale(1,i%2?.46:1);
+      const rr=Math.hypot(right.x-left.x,right.y-left.y)*.54;
+      c.strokeStyle="#293443";c.lineWidth=size*.012;c.beginPath();c.ellipse(0,0,Math.max(rr,1),size*.014,0,0,TAU);c.stroke();
+      c.strokeStyle="#b7c9d0";c.lineWidth=Math.max(1,size*.0035);c.stroke();c.restore();
+    }
+  }
+  function mist(f,a){
+    const {c,aim,size,p}=f,amount=f.still?.58:Math.sin(Math.PI*span(p,.09,.94));
+    if(amount<=0)return;
+    c.save();
+    for(let i=0;i<6;i++){
+      const q=(i+.5)/6,x=lerp(a.homeX,aim.x,q),y=lerp(a.homeY,aim.y+size*.40,q)-size*(.12+.14*(i%2));
+      const r=size*(.39+.08*(i%3)),cloud=c.createRadialGradient(x,y,0,x,y,r);
+      cloud.addColorStop(0,"#d3e2e7b3");cloud.addColorStop(.55,"#bfd0d55c");cloud.addColorStop(1,"#a8c5d300");
+      c.globalAlpha=amount;c.fillStyle=cloud;c.fillRect(x-r,y-r,2*r,2*r);
+    }
+    c.restore();
+  }
+  function rocket(f,a){
+    // The detached gauntlet is painted into Android 16's release cel.
+    // Extend its exhaust without introducing a second hand.
+    const {c,g,size,p}=f;if(p<.29||p>.83)return;
+    const at=g.hand(a),dir=a.face,k=f.still?.78:Math.sin(Math.PI*span(p,.28,.84));
+    for(let i=0;i<3;i++)g.stroke(c,[P(at.x-dir*size*.035,at.y+(i-1)*size*.012),
+      P(at.x-dir*size*(.135+.08*k),at.y+(i-1)*size*.019)],i===1?"#fff5a3":"#e99045",size*.009);
+  }
+  function afterimage(f,a){
+    const {p,still,g,c,size}=f,k=still?.5:Math.sin(Math.PI*span(p,.1,.84));
+    if(k<=0)return;
+    for(let i=1;i<=2;i++)g.sprite(c,a,a.x-a.face*size*.13*i,a.y-size*.012*i,.19*k/i);
+  }
+  function grenades(f,a){
+    const {c,g,p,still,size,aim}=f;
+    const first=g.hand(a),flight=still?.57:ease(span(p,.48,.71));
+    for(let i=0;i<5;i++){
+      const theta=(i+.5+(a.slot||0)*4)*TAU/9;
+      const held=P(aim.x+Math.cos(theta)*size*.56,aim.y+Math.sin(theta)*size*.45);
+      const out=still?1:ease(span(p,.10+i*.026,.42+i*.026));
+      const pos=P(lerp(lerp(first.x,held.x,out),aim.x,flight),lerp(lerp(first.y,held.y,out),aim.y,flight));
+      const rr=size*(.014+.017*out)*(1-span(p,.70,.87));
+      if(rr<=0)continue;
+      g.ellipse(c,pos.x,pos.y,rr,rr,"#ffcb55");g.ellipse(c,pos.x,pos.y,rr*.61,rr*.61,"#fff4ba");
+    }
+  }
   function pose(f, a) {
+    if(a.style==="hold" && f.target){
+      // The hold is reached before Piccolo's shot. Keep Goku behind the target
+      // on the opposite side of the incoming beam, feet on the same ground.
+      const dir=f.dir,target=f.target,k=f.still?1:ease(span(f.p,.14,.49))*(1-ease(span(f.p,.80,.98)));
+      const face=-dir;
+      const grip=f.g.hand({...a,x:0,y:0,face,angle:0});
+      const onTarget=P(target.homeX+dir*target.height*.14,target.homeY-target.height*.54);
+      a.x=lerp(a.homeX,onTarget.x-grip.x,k);
+      a.y=lerp(a.homeY,onTarget.y-grip.y,k)-Math.sin(k*Math.PI)*f.size*.065;
+      a.face=k>.47?face:dir;a.angle=0;a.advance=0;
+      if(k>.48)a.depth=target.y-f.size*.025;
+    }
     if (a.style === "hidden-man" && f.actors.length > 1) a.alpha = 0;
+    if(a.style==="pole"&&a.pose==="pole"&&a.art==="kidturtle"){
+      const rear=f.g.hand({...a,anchor:[.52,.59]}),tip=f.g.hand(a);
+      const actual=Math.atan2(tip.y-rear.y,tip.x-rear.x),wanted=Math.atan2(f.aim.y-rear.y,f.aim.x-rear.x);
+      const delta=Math.atan2(Math.sin(wanted-actual),Math.cos(wanted-actual));
+      a.angle+=clamp(delta,-.27,.27)*(f.still?1:ease(span(f.p,.16,.48)));
+    }
     if (a.style === "conceal") a.alpha = 1 - ease(span(f.p, 0.23, 0.59));
     if (a.style === "oni-giri" && f.still) {
       a.x = lerp(a.homeX, f.aim.x - a.face * f.size * 0.46, 0.91);
@@ -923,6 +1131,7 @@ window.SagaSignatureCinema = (() => {
     }
     if (a.style === "final-explosion" && f.beat.kos.includes(a.unit.id))
       a.alpha = 1 - ease(span(f.p, 0.66, 0.94));
+    style(a.style)?.motion?.(f,a);
   }
   const entry = (fighters, techniques, style) => ({
     fighters,
@@ -932,6 +1141,14 @@ window.SagaSignatureCinema = (() => {
   register({
     id: "saga-signatures",
     styles: {
+      hold:{color:"#d5c7a9",draw:()=>{}},
+      "solar-flare":{color:"#fff4a0",draw:solarFlare},
+      escort:{color:"#9de5ce",draw:guarding},
+      chain:{color:"#bed1dc",draw:chained,close:true},
+      mist:{color:"#c6dce3",draw:mist},
+      "rocket-fist":{color:"#f3ae5c",draw:rocket,close:true},
+      afterimage:{color:"#b6def5",draw:afterimage},
+      hellzone:{color:"#f9ce69",draw:grenades},
       windmill: { color: "#c9dbe9", draw: windmill },
       "hidden-man": { color: "#a6b8c9", draw: () => {} },
       conceal: { color: "#c2cbd6", draw: conceal },
@@ -993,5 +1210,30 @@ window.SagaSignatureCinema = (() => {
       entry(["adultgoku", "ssj3goku"], ["Super Saiyan 3"], "ssj3-reveal"),
     ],
   });
-  return { register, resolve, style, behind, pose, shattered };
+  const part=(fighter,style,map,pose,extra={})=>({fighter,style,map,...(pose?{pose}:{}),...extra});
+  const pair=(name,a,b)=>({name,parts:[a,b]});
+  register({id:"saga-team-cast",bindings:[],teams:[
+    pair("Capsule Slingshot",part("bulma","capsule","capsule"),part("goku","pole","pole")),
+    pair("Turtle School Rush",part("goku","rush","palm"),part("krillin","kick","kick")),
+    pair("Diversion Cannon",part("piccolo","spiral","spiral"),part("goku","hold","grapple")),
+    pair("Demon Crossfire",part("piccolo","spiral","spiral"),part("gohan","masenko","masenko")),
+    pair("Flash and Burning Blade",part("krillin","solar-flare","flash"),part("futuretrunks","swords","swords")),
+    pair("Crater Crossfire",part("tien","tri-beam","tri-beam"),part("android18","beam","burst","volley")),
+    pair("Demon School Relay",part("piccolo","escort","ward","guard"),part("teengohan","rush","palm")),
+    pair("Rocket Cover",part("android18","beam","burst","volley"),part("android16","rocket-fist","rocket")),
+    pair("Instant Transmission Kamehameha",part("ssjgoku","kame","kame"),part("gokuecho","afterimage","echo")),
+    pair("Father and Son Rush",part("ssjvegeta","rush","palm"),part("ssjtrunks","swords","swords")),
+    pair("Hellzone Grenade",part("kamiccolo","hellzone","hellzone"),part("piccoloecho","hellzone","hellzone")),
+    pair("Hidden Leaf Pincer",part("naruto","rasengan","rasengan"),part("sasuke","lightning","chidori")),
+    pair("Shadow Clone Relay",part("naruto","clones","clone"),part("goku","rush","palm")),
+    pair("Gum-Gum Crosscut",part("luffy","rubber","stretch"),part("zoro","swords","swords","crosscut")),
+    pair("Shadow Windmill Shuriken",part("geninsasuke","windmill","windmill","throw"),part("geninnaruto","hidden-man","hidden")),
+    pair("Double Shuriken Throw",part("geninsasuke","windmill","windmill","throw"),part("geninnaruto","hidden-man","hidden")),
+    pair("Decoy and Lightning",part("geninnaruto","clones","clone"),part("kakashi","lightning","chidori")),
+    pair("Escort Crossfire",part("sakura","escort","ward","guard"),part("geninsasuke","flame","flame","throw")),
+    pair("Guard the Bridge",part("sakura","escort","ward","guard"),part("kakashi","rush","palm")),
+    pair("Demon Brothers’ Chain",part("gozu","chain","chain"),part("meizu","chain","chain")),
+    pair("Mist and Needles",part("zabuza","mist","mist"),part("haku","senbon","senbon"))
+  ]});
+  return {register,resolve,style,teamPart,mapPart,castArt,attackPose,windupPose,anchor,behind,pose,shattered};
 })();

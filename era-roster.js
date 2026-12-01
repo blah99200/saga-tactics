@@ -2,6 +2,8 @@
 DBEngine.registerPack({
   id:"dragon-ball-eras",name:"Dragon Ball · Incarnations",
   fighters:[
+    {id:"puar",name:"Puar",role:"Shapeshifting partner",description:"Yamcha’s flying companion takes a new shape to draw attention away from a teammate.",
+      kit:{strike:"Pouncing Feint",blast:"Tumbling Decoy",beam:"Shapeshift Rush",ultimate:"Double Take",utility:"blind",supportName:"Shapeshift Feint",resource:"Stamina",range:2,lunge:true}},
     {id:"kidgoku",sprite:"kidgoku",name:"Kid Goku · First Quest",role:"Staff fighter",description:"The mountain boy Bulma meets carries a Power Pole and relies on strength and reflexes.",
       kit:{strike:"Power Pole",blast:"Pole Vault",beam:"Power Pole Rush",ultimate:"Janken Rush",utility:"rally",supportName:"Fighting Spirit",lunge:true,reach:2,range:3}},
     {id:"kidturtle",sprite:"kidturtle",name:"Kid Goku · Karin’s Student",role:"Martial artist",description:"After his climb, Goku can read Tao’s movements, fight with the staff and project a Kamehameha.",

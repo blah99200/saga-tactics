@@ -58,6 +58,7 @@
     return e;
   }
   function unitArt(u, s, form = u.form) {
+    if(window.SagaSignatureCinema?.castArt)return window.SagaSignatureCinema.castArt(s,u,form);
     const id = u.sprite || u.fighterId || u.id;
     if (form && u.kit?.transformSprite) return u.kit.transformSprite;
     if (id === "greatape" && s.tailCut) return "vegeta";
@@ -110,6 +111,10 @@
   function motif(e, u, teamName = "") {
     const name = (teamName + " " + title(e)).toLowerCase(),
       id = u.fighterId || u.sprite || u.id;
+    if(e.type==="team" && window.SagaSignatureCinema?.teamPart){
+      const part=window.SagaSignatureCinema.teamPart(teamName||title(e),u,e.formation);
+      return part.style || motif({type:part.weapon,technique:part.technique},u);
+    }
     const registered=window.SagaSignatureCinema?.resolve(id,teamName||title(e));
     if(registered)return registered;
     if ((id === "geninnaruto" || id === "naruto") && /shadow clone/.test(name))
@@ -144,7 +149,8 @@
     if (/power pole|staff|pole vault/.test(name)) return "pole";
     if (/blade|slash|sword|crosscut|onigiri|burning slash/.test(name))
       return "swords";
-    if (/cannon|masenko|tri.beam|burning attack|final flash|mouth/.test(name))
+    if (/masenko/.test(name))return "masenko";
+    if (/cannon|tri.beam|burning attack|final flash|mouth/.test(name))
       return "gold";
     if (/fireball|fire style|diable|flame/.test(name)) return "flame";
     if (/kick|concass|mouton/.test(name)) return "kick";
@@ -158,6 +164,7 @@
     disc: "#ffdc55",
     galick: "#d475ff",
     gold: "#ffce59",
+    masenko:"#ffc94c",
     lightning: "#a3bcff",
     rasengan: "#4cd9fa",
     clones: "#edac71",
@@ -224,6 +231,10 @@
         event.type === "team" ? title(event) : "",
       );
       beat.partnerStyle = partner ? motif(beat.e, partner, title(event)) : null;
+      if(event.type==="team"){
+        beat.parts=Object.fromEntries(fighters.map(unit=>[unit.id,
+          window.SagaSignatureCinema?.teamPart(title(event),unit,event.formation)||{}]));
+      }
       beat.hits = beat.following.filter(
         (e) =>
           e.type === "hit" &&
@@ -292,6 +303,16 @@
     }
     const titleText = title(event),
       transform = event.type === "transform";
+    // Replays from before formChange existed still carry the exact deployment
+    // values used by the engine when this actor paid for the transformation.
+    let formChange=event.formChange;
+    if(!formChange && transform && actor.kit?.transform===titleText){
+      const giant=actor.fighterId==="zarbon" && titleText==="Monster Form";
+      const sprite=giant?"monsterzarbon":actor.kit.transformSprite||actor.loreForm?.sprite||
+        (actor.fighterId==="goku"&&titleText==="Kaio-ken"?"kaioken":actor.fighterId==="goku"&&titleText==="Super Saiyan"?"ssjgoku":actor.sprite);
+      const maxHp=actor.maxHp+(actor.loreForm&&actor.lore?actor.loreForm.vitalityHP-actor.lore.vitalityHP:0);
+      formChange={fighterId:actor.fighterId,sprite,name:actor.name,form:titleText,hp:Math.min(actor.hp,maxHp),maxHp};
+    }
     const storyArt = /father.son kamehameha/i.test(titleText)
       ? "cinematics/fatherson.webp"
       : /burning attack/i.test(titleText)
@@ -311,13 +332,10 @@
       let powered = id;
       if ((transform || event.finalPush) && unit === actor)
         powered =
-          event.formChange?.sprite || unit.kit?.transformSprite ||
-          (/super saiyan/i.test(titleText)
-            ? "ssjgoku"
-            : /kaio.ken/i.test(titleText)
-              ? "kaioken"
-              : id);
-      const model = { unit, id: baseId, powered, images: {} };
+          formChange?.sprite || id;
+      const growing=unit.leader && unit.fighterId==="piccolojr" && before.rule==="giant" && transform && unit===actor && /giant form/i.test(titleText);
+      const giant=unit.leader && unit.fighterId==="piccolojr" && !!before.giant;
+      const model = { unit, id: baseId, powered, images: {}, growing,giant };
       models.set(unit.id, model);
     }
     const shot = {
@@ -329,6 +347,7 @@
       beats,
       models,
       title: titleText,
+      formChange,
       storyArt,
       total: elapsed + 390,
       impactTime: 0,
@@ -360,12 +379,27 @@
           mode !== "idle" && !(mode==="charge" && m.unit===shot.actor && (shot.event.finalPush||shot.event.buuEffect==="final-explosion")),
         );
       }
+      const signatures=window.SagaSignatureCinema;
+      if(signatures && (m.unit===shot.actor || m.unit===shot.partner)){
+        const poses=new Set();
+        for(const beat of shot.beats){
+          const style=m.unit===shot.actor?beat.style:beat.partnerStyle;
+          poses.add(signatures.attackPose(id,style,beat.name,beat.parts?.[m.unit.id]));
+          poses.add(signatures.windupPose(id,style));
+        }
+        for(const pose of poses)if(!["idle","attack","charge","guard"].includes(pose))
+          assign(m.images,pose,"sprites/"+id+"-"+pose+".webp",true);
+      }
       if (m.powered !== id)
         assign(m.images, "powered", "sprites/" + m.powered + ".webp", false);
       if(m.unit===shot.actor && shot.event.finalPush)
         assign(m.images,"poweredStrike","sprites/"+m.powered+"-attack.webp",false);
       if(m.unit===shot.actor && shot.event.formChange?.fighterId==="ssj3goku")
         assign(m.images,"poweredCharge","sprites/"+m.powered+"-charge.webp",false);
+      if(shot.event.type==="transform"&&m.unit===shot.actor&&["futuretrunks","teengohan"].includes(m.unit.fighterId)){
+        assign(m.images,"beforeAwakening","sprites/"+m.id+"-awaken.webp",true);
+        assign(m.images,"afterAwakening","sprites/"+m.powered+"-awaken.webp",true);
+      }
       assign(m.images, "face", "faces/" + id + ".webp", true);
       for (const cel of ["windup", "launch", "follow"])
         assign(m.images, cel, "cels/" + id + "-" + cel + ".webp", true);
@@ -418,7 +452,7 @@
       meter.append(fill);
       const label=make("b","",unit.name);
       box.append(label, hp, meter);
-      bars.set(unit.id, { box, hp, fill, label, unit, last: -1 });
+      bars.set(unit.id, { box, hp, fill, label, unit, last: -1, lastMax:-1 });
       return box;
     }
     const other = scene.defenders[0] || scene.partner;
@@ -601,12 +635,13 @@
         : span(time, 260 + last.start + last.duration, scene.total),
     };
   }
-  function sizeOf(model, base) {
+  function sizeOf(model, base, phase=1) {
     const id = model.id;
+    if(model.giant||model.growing)return base*(1+.45*(model.giant?1:smooth(span(phase,.22,.74))));
     return (
       base *
       ({
-        greatape: 1.25,
+        greatape: 1.42,
         pilaf: 1.12,
         fullfrieza: 1.06,
         puar: 0.62,
@@ -627,7 +662,7 @@
     return { w: hh * aspect, h: hh };
   }
   function hand(body) {
-    const a = marks[body.art] || marks[body.unit.fighterId] || [0.82, 0.4],
+    const a = body.anchor || marks[body.art] || marks[body.unit.fighterId] || [0.82, 0.4],
       box = artBox(body);
     const xx = (a[0] - 0.5) * box.w * body.face,
       yy = (a[1] - 1) * box.h;
@@ -643,9 +678,11 @@
       dir = enemyTurn ? -1 : 1;
     const X = (n) => w * (enemyTurn ? 1 - n : n),
       team = !!scene.partner;
+    const opposedFlanks=scene.event.type==="team"&&["crossfire","pincer"].includes(scene.event.formation);
+    const targetLane=opposedFlanks?.55:.76;
     const defenders = scene.defenders.map((unit, i) => {
       const model = scene.models.get(unit.id);
-      const start = X(i === 0 ? 0.76 : 0.79 + (i % 2 ? 0.075 : -0.08)),
+      const start = X(i === 0 ? targetLane : targetLane + (i % 2 ? .07 : -.075)),
         y = floor - size * (i === 0 ? 0.01 : i * 0.11);
       const hit = beat.hits.find((h) => h.actor === unit.id),
         ko = beat.kos.includes(unit.id);
@@ -675,7 +712,7 @@
         homeY: y,
         face: -dir,
         angle: dir * (power * 0.2 + fall * 0.7),
-        height: sizeOf(model, size) * (i ? 0.88 : 1),
+        height: sizeOf(model, size, p) * (i ? 0.88 : 1),
         widthCap: w * 0.43,
         image: (guard ? model.images.guard : null) || model.images.idle,
         art: model.id,
@@ -689,23 +726,26 @@
     });
     const target =
       defenders.find((d) => d.unit.id === beat.target?.id) || defenders[0];
-    const targetX = target?.homeX ?? X(0.76),
+    const targetX = target?.homeX ?? X(targetLane),
       targetY = target?.homeY ?? floor;
     const actors = [scene.actor, ...(scene.partner ? [scene.partner] : [])].map(
       (unit, i) => {
         const model = scene.models.get(unit.id),
           style = i ? beat.partnerStyle : beat.style;
+        const signatures=window.SagaSignatureCinema,part=beat.parts?.[unit.id];
+        const fallbackSlot=team&&scene.actor.fighterId>scene.partner.fighterId?1-i:i;
+        const slot=part?.slot??fallbackSlot,isLink=scene.event.type==="team";
         const transform = scene.event.type === "transform",
           guard = scene.event.type === "guard";
-        const homeX = X(i ? 0.19 : team ? 0.36 : 0.235),
-          homeY = floor - size * (i ? 0.21 : 0);
-        const height = sizeOf(model, size) * (i ? 0.77 : 1);
-        const pincer = i && scene.event.formation === "pincer";
+        const homeX = X(isLink ? (slot ? opposedFlanks?.875:.405 : .165) : i ? .19 : .235),
+          homeY = floor - size * (isLink ? (slot ? .075 : .01) : i ? .21 : 0);
+        const height = sizeOf(model,size,p)*(isLink?.90:i?.86:1);
+        const pincer = slot===1 && opposedFlanks;
         const targetFace = pincer ? -dir : dir,
           reach =
-            targetX - targetFace * size * (style === "pole" ? 0.63 : 0.43);
-        const join = team && i ? 0.035 : 0,
-          fly = !still && closeMotion(style) && !guard && !transform;
+            targetX - targetFace * size * (style==="chain"?.89:style==="pole"?.63:.43);
+        const join = isLink && slot ? .085 : 0,
+          fly = closeMotion(style) && !guard && !transform;
         const previousClose =
             scene.event.type === "solo" &&
             idx > 0 &&
@@ -719,23 +759,23 @@
           smooth(span(p, 0.3 + join, 0.58 + join)),
         );
         const advance = fly
-          ? mix(inbound, nextClose ? 0.73 : 0, smooth(span(p, 0.75, 0.98)))
+          ? (still ? (isLink ? .94 : .86) : mix(inbound, nextClose ? 0.73 : 0, smooth(span(p, 0.75, 0.98))))
           : 0;
         const arc =
           size *
-          (pincer
-            ? 0.71
+          (style==="chain"?.085:pincer
+            ? 0.35
             : /jump|vault|kick|dive|leap/i.test(beat.name)
               ? 0.45
-              : i
-                ? 0.36
+              : isLink && slot
+                ? 0.21
                 : idx % 2
                   ? 0.28
                   : 0.17);
         const route = (k) => ({
           x: mix(homeX, reach, k),
           y:
-            mix(homeY, targetY + (i ? -size * 0.08 : 0), k) -
+            mix(homeY, targetY + (isLink && slot ? -size * 0.08 : 0), k) -
             Math.sin(k * Math.PI) * arc,
         });
         const pos = route(advance),
@@ -749,18 +789,20 @@
           dir * ant * size * 0.065;
         const y = pos.y - (1 - entrance) * size * 0.12 + ant * size * 0.015;
         const finalPush=scene.event.finalPush&&unit===scene.actor;
-        const powered = finalPush ? p>=.58 : transform && (still || p >= 0.51);
+        const powered = finalPush ? p>=.58 : transform && unit===scene.actor && (still || p >= 0.51);
+        const actionPose=signatures?.attackPose(model.id,style,beat.name,part)||"attack";
+        const preparePose=signatures?.windupPose(model.id,style)||"charge";
         const pose = guard
           ? "guard"
           : transform
             ? "charge"
             : p < 0.3
-              ? "charge"
+              ? preparePose
               : p < 0.87
-                ? "attack"
+                ? actionPose
                 : "idle";
         const cel =
-          guard || transform
+          guard || transform || !["idle","charge","attack"].includes(pose)
             ? null
             : p < 0.11
               ? null
@@ -773,7 +815,8 @@
                     : null;
         const image = scene.event.buuEffect==="final-explosion"&&unit===scene.actor ? model.images.charge||model.images.idle
           : finalPush ? (powered ? model.images.poweredStrike||model.images.powered : model.images.charge||model.images.idle) : powered
-          ? (p<.82&&model.images.poweredCharge) || model.images.powered || model.images.charge || model.images.idle
+          ? (p<.86&&(model.images.afterAwakening||model.images.poweredCharge)) || model.images.powered || model.images.charge || model.images.idle
+          : transform&&p>.08&&model.images.beforeAwakening ? model.images.beforeAwakening
           : (cel && model.images[cel]) ||
             model.images[pose] ||
             model.images.idle;
@@ -786,11 +829,15 @@
           y,
           face,
           style,
+          slot,part,
           pose,
+          anchor: model.images[pose]===image ?
+            (pose===actionPose?(part?.anchor||signatures?.style(style)?.anchor):null) || signatures?.anchor?.(model.id,pose)
+            : undefined,
           advance,
           route,
           height,
-          widthCap: w * (team ? 0.4 : 0.45),
+          widthCap: w * (isLink ? .32 : .45),
           image,
           art: powered ? model.powered : model.id,
           alpha: 1,
@@ -918,7 +965,7 @@
         const travel = smooth(span(phase, .14, .68));
         const x = mix(actor.homeX + actor.face * size * (.15 + Math.abs(lane) * .18), aim.x - actor.face * size * (.09 + .12 * (i % 2)), travel);
         const y = mix(actor.homeY + lane * size * .34, aim.y + size * (.44 + lane * .14), travel) - Math.sin(travel * Math.PI) * size * (.1 + .27 * (i % 2));
-        const copy = {...actor, height: actor.height * (.65 + .09 * (i % 3)), angle: actor.face * (.07 + .12 * travel), image: actor.model.images.attack || actor.image};
+        const copy = {...actor, height: actor.height * (.65 + .09 * (i % 3)), angle: actor.face * (.07 + .12 * travel), image: actor.model.images.neutral || actor.model.images.attack || actor.image};
         sprite(c, copy, x, y, (.72 + .07 * (i % 3)) * (1 - span(phase, .72, 1)));
       }
       return;
@@ -1016,6 +1063,17 @@
       );
       return;
     }
+    if(style==="rubber"){
+      const reach=still?.92:smooth(span(k,.26,.61))*(1-smooth(span(k,.71,.90)));
+      if(reach<=0)return;
+      const curve=size*.115,width=size*.057;
+      const end=point(start,aim,reach,curve);
+      ribbon(c,start,aim,0,reach,curve,"#985c4c",width*1.35);
+      ribbon(c,start,aim,0,reach,curve,"#e9a780",width);
+      ellipse(c,end.x,end.y,width*.85,width*.60,"#915546");
+      ellipse(c,end.x-dir*1.1,end.y-.5,width*.72,width*.5,"#f1bf99");
+      return;
+    }
     const arc =
       style === "capsule"
         ? size * 0.56
@@ -1025,16 +1083,16 @@
             ? size * 0.15
             : 0;
     const front = point(start, aim, head, arc);
-    if (style === "pole" || style === "rubber") {
-      const width = size * (style === "rubber" ? 0.078 : 0.022);
+    if (style === "pole") {
+      const width = size * .022;
       ribbon(
         c,
         start,
         aim,
         tail,
         head,
-        style === "rubber" ? size * 0.17 : 0,
-        style === "rubber" ? "#ac6153" : "#883e42",
+        0,
+        "#883e42",
         width * 1.4,
       );
       ribbon(
@@ -1043,21 +1101,10 @@
         aim,
         tail,
         head,
-        style === "rubber" ? size * 0.17 : 0,
-        style === "rubber" ? "#edba95" : "#f29465",
+        0,
+        "#f29465",
         width,
       );
-      if (style === "rubber") {
-        ellipse(c, front.x, front.y, width * 0.84, width * 0.6, "#995547");
-        ellipse(
-          c,
-          front.x - dir * 1.6,
-          front.y - 1,
-          width * 0.72,
-          width * 0.52,
-          "#f6c29f",
-        );
-      }
       return;
     }
     if (style === "disc") {
@@ -1238,7 +1285,7 @@
         scene.event.type !== "transform" && scene.event.type !== "guard",
       col = signatures?.style(beat.style)?.color || colors[beat.style] || "#a5dbff";
     const charge = still ? 0.18 : Math.sin(Math.PI * span(p, 0.03, 0.39)),
-      hit = basic ? Math.sin(Math.PI * span(p, 0.6, 0.84)) : 0;
+      hit = basic && !beat.e.nonDamaging && beat.hits.some(h=>h.amount>0) ? Math.sin(Math.PI * span(p, 0.6, 0.84)) : 0;
     const push = still ? 0 : charge * 0.05 + hit * 0.042;
     cover(c, scene.backdrop, w, h, 1.07 + push, b.dir * (p - 0.43) * 0.6);
     const shade = c.createLinearGradient(0, 0, 0, h);
@@ -1358,7 +1405,7 @@
         }
       }
     }
-    const ordered = [...b.defenders, ...b.actors].sort((a, z) => a.y - z.y);
+    const ordered = [...b.defenders, ...b.actors].sort((a,z)=>(a.depth??a.y)-(z.depth??z.y));
     for (const body of ordered) sprite(c, body);
     for(const a of b.actors){
       const signature=signatures?.style(a.style);
@@ -1446,15 +1493,16 @@
     }
     // All HUD changes are projections of resolved events and remain local.
     for (const [id, bar] of dom.bars) {
-      const changed=id===scene.actor.id&&((scene.event.type==="transform"&&(still||v.p>=.51))||(scene.event.finalPush&&v.p>=.58))?scene.event.formChange:null;
+      const changed=id===scene.actor.id&&((scene.event.type==="transform"&&(still||v.p>=.51))||(scene.event.finalPush&&v.p>=.58))?scene.formChange:null;
       if(scene.event.formChange?.partnerId===id&&(still||v.p>=.51))bar.box.style.visibility="hidden";
       const max=changed?.maxHp??bar.unit.maxHp;
       const hp = Math.max(0, (changed?.hp??bar.unit.hp) - visibleDamage(scene, id, v));
       if(changed)bar.label.textContent=changed.name;
-      if (hp !== bar.last) {
+      if (hp !== bar.last || max !== bar.lastMax) {
         bar.hp.textContent = hp + " / " + max + " HP";
         bar.fill.style.width = (100 * hp) / max + "%";
         bar.last = hp;
+        bar.lastMax = max;
       }
     }
     const name = scene.event.type === "solo" ? beat.name : scene.title;

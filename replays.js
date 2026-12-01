@@ -147,8 +147,9 @@
         "markBonus",
         "shortName",
       ]),
+      sprite: window.SagaSignatureCinema?.castArt(s,u) || u.sprite,
       carrying: u.carrying || "",
-      kit: select(u.kit, ["transform", "transformSprite", "resource"]),
+      kit: select(u.kit, ["transform","transformSprite","resource","strike","blast","beam","ranged","medic"]),
     }));
     out.cells = s.cells.map((c) =>
       ({...select(c, ["id", "q", "r", "terrain", "special", "spent"]), ...(s.operation ? {opTile:c.opTile ? copy(c.opTile) : null,opSpawn:c.opSpawn ? copy(c.opSpawn) : null} : {})}),
@@ -259,6 +260,8 @@
     "effect",
     "critical",
     "evaded",
+    "nonDamaging",
+    "poleLanding",
     "landed",
     "comboIndex",
     "comboLength",
@@ -271,6 +274,7 @@
   ];
   function eventData(e) {
     const out = {};
+    if (e.poleLanding === null) out.poleLanding = null;
     if(e.formChange)out.formChange=select(e.formChange,["fighterId","sprite","name","form","partnerId","hp","maxHp"]);
     for (const key of eventKeys)
       if (e[key] != null)
@@ -911,14 +915,7 @@
           "</h3>" +
           team
             .map((u) => {
-              const sprite = u.form
-                ? u.kit?.transformSprite ||
-                  (u.form === "Super Saiyan"
-                    ? "ssjgoku"
-                    : u.form === "Kaio-ken"
-                      ? "kaioken"
-                      : u.sprite)
-                : u.sprite;
+              const sprite = window.SagaSignatureCinema?.castArt(s,u) || u.sprite;
               const face =
                 window.SAGA_ASSETS?.["faces/" + sprite + ".webp"] ||
                 window.SAGA_ASSET_INDEX?.has?.("faces/" + sprite + ".webp")

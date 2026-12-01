@@ -107,18 +107,13 @@
   }
   let formationIndex = -1,
     formation = [];
-  const portraitId = (u) => u.sprite || u.fighterId || u.id;
-  const face = (u) =>
-    u.form && u.kit?.transformSprite
-      ? art("faces/" + u.kit.transformSprite + ".webp")
-      : (u.fighterId || u.id) === "goku" && u.form === "Super Saiyan"
-        ? art("faces/ssjgoku.webp")
-        : portrait(
-            (u.fighterId || u.id) === "goku" && u.form === "Kaio-ken"
-              ? "kaioken"
-              : portraitId(u),
-            state.exhibition ? 23 : state.chapter,
-          );
+  const portraitId = (u) => SagaLore.wingSprite(u) || u.sprite || u.fighterId || u.id;
+  const face = (u) => {
+    const sprite = window.SagaSignatureCinema?.castArt(state,u);
+    if (sprite && (window.SAGA_ASSET_INDEX?.has("faces/"+sprite+".webp") || window.SAGA_ASSETS?.["faces/"+sprite+".webp"]))
+      return art("faces/"+sprite+".webp");
+    return portrait(portraitId(u),state.exhibition ? 23 : state.chapter);
+  };
   let view = "home",
     arena = null,
     aim = "",
@@ -802,7 +797,7 @@
             '" aria-disabled="' +
             !open +
             '"><img src="' +
-            art(m.field) +
+            art(m.briefArt || m.field) +
             '" alt=""><div class="port-copy"><small>' +
             esc(r.chapter.toUpperCase()) +
             " " +
@@ -850,7 +845,7 @@
       esc(r.title) + " · " + esc(r.chapter) + " " + pad(i + 1),
       esc(m.title),
       '<img class="ending-art" src="' +
-        art(m.field) +
+        art(m.briefArt || m.field) +
         '" alt=""><p>' +
         esc(m.intro) +
         '</p><div class="briefline"><b>' +
@@ -897,7 +892,7 @@
       esc(r.title) + " · " + (won ? "Battle cleared" : "Defeat"),
       esc(won ? (final ? r.finish : "Victory at " + m.location) : r.retry),
       '<img class="ending-art" src="' +
-        art(m.field) +
+        art(m.briefArt || m.field) +
         '" alt=""><p>' +
         esc(won ? m.outro.replace("{escort}",state.units.find(u => u.id === state.operation?.carrier)?.name || "The rescue party") : state.result) +
         '</p><div class="row">' +
@@ -2868,6 +2863,12 @@
       btn(resume?"Resume challenge":"Play challenge","chplay","primary")+btn("Campaign","close"));
   }
   S.mix(profile.volume ?? 0.65);
-  home();readChallenge();
-  window.addEventListener("hashchange",()=>{if(location.hash.startsWith("#challenge=")){home();readChallenge();}});
+  function readLink() {
+    if (location.hash === "#pilot=ali") {
+      const trial = SagaRoutes.get("trials").stages.findIndex(stage => stage.id === "twin-poles");
+      if (trial >= 0) { routeHub("trials"); routeBrief("trials",trial); }
+    } else if (location.hash.startsWith("#challenge=")) { home(); readChallenge(); }
+  }
+  home(); readLink();
+  window.addEventListener("hashchange",readLink);
 })();

@@ -13,7 +13,7 @@
       '<p data-so-id="">Each partner has one reserve per round for a follow-up or an interception.</p>'+
       choices.map(c=>{
         const cost=c.cost+' '+c.resource+(c.hpCost?' + '+c.hpCost+' HP':'');
-        const detail=c.onHit?'After a normal lead hit: '+risk(c.onHit):'A normal lead hit defeats the target. The partner holds their reserve.';
+        const detail=c.onHit?'After a normal lead hit: '+risk(c.onHit):(c.holdReason||'The opening hit defeats the target.')+' The partner holds their reserve.';
         const changed=!c.onHit||c.onHit.damage!==c.onMiss.damage||c.onHit.accuracy!==c.onMiss.accuracy;
         return '<div class="so-report" hidden data-so-id="'+esc(c.key)+'"><b>'+esc(c.name+" · "+c.technique)+'</b>'+
           '<dl><div><dt>Support cost</dt><dd>1 reserve + '+esc(cost)+'</dd></div><div><dt>Weapon range</dt><dd>'+esc(c.range)+' hex</dd></div><div><dt>Pair bond</dt><dd>'+esc(c.bond)+'</dd></div></dl>'+
