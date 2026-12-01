@@ -390,3 +390,4 @@
   color: #7a8386;
   opacity: 0.7;
 }
+.challenge-link{display:flex;flex-direction:column;gap:.35rem;margin:1rem 0;color:#bbcdc9}.challenge-link input{min-width:0;width:100%;padding:.65rem;color:#e9efe9;background:#121d24;border:1px solid #496064;border-radius:.3rem}

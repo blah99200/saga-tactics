@@ -209,8 +209,8 @@
   function prepare(before, event, hits, art) {
     const actor = getUnit(before, event.actor);
     if (!actor) return null;
-    const partner =
-      event.type === "team" ? getUnit(before, event.partner) : null;
+    const partner = event.type==="team" ? getUnit(before,event.partner)
+      : event.type==="transform"&&event.formChange?.partnerId ? getUnit(before,event.formChange.partnerId) : null;
     const beats = splitBeats(event, Array.isArray(hits) ? hits : []);
     if (!beats.length) return null;
     const defenders = [],
@@ -299,7 +299,7 @@
         : null;
     const models = new Map();
     for (const unit of [...fighters, ...defenders]) {
-      const id = unitArt(unit, before),
+      const id = event.finalPush&&unit===actor&&event.chargeSprite?event.chargeSprite:unitArt(unit, before),
         baseId =
           transform && unit === actor
             ? unitArt(
@@ -309,9 +309,9 @@
               )
             : id;
       let powered = id;
-      if (transform && unit === actor)
+      if ((transform || event.finalPush) && unit === actor)
         powered =
-          unit.kit?.transformSprite ||
+          event.formChange?.sprite || unit.kit?.transformSprite ||
           (/super saiyan/i.test(titleText)
             ? "ssjgoku"
             : /kaio.ken/i.test(titleText)
@@ -357,11 +357,15 @@
           m.images,
           mode,
           "sprites/" + id + suffix + ".webp",
-          mode !== "idle",
+          mode !== "idle" && !(mode==="charge" && m.unit===shot.actor && (shot.event.finalPush||shot.event.buuEffect==="final-explosion")),
         );
       }
       if (m.powered !== id)
         assign(m.images, "powered", "sprites/" + m.powered + ".webp", false);
+      if(m.unit===shot.actor && shot.event.finalPush)
+        assign(m.images,"poweredStrike","sprites/"+m.powered+"-attack.webp",false);
+      if(m.unit===shot.actor && shot.event.formChange?.fighterId==="ssj3goku")
+        assign(m.images,"poweredCharge","sprites/"+m.powered+"-charge.webp",false);
       assign(m.images, "face", "faces/" + id + ".webp", true);
       for (const cel of ["windup", "launch", "follow"])
         assign(m.images, cel, "cels/" + id + "-" + cel + ".webp", true);
@@ -412,8 +416,9 @@
         meter = make("i", ""),
         fill = make("em", "");
       meter.append(fill);
-      box.append(make("b", "", unit.name), hp, meter);
-      bars.set(unit.id, { hp, fill, unit, last: -1 });
+      const label=make("b","",unit.name);
+      box.append(label, hp, meter);
+      bars.set(unit.id, { box, hp, fill, label, unit, last: -1 });
       return box;
     }
     const other = scene.defenders[0] || scene.partner;
@@ -585,7 +590,7 @@
     if (idx < 0) idx = scene.beats.length - 1;
     if (still) idx = scene.beats.length - 1;
     const beat = scene.beats[idx],
-      p = still ? 0.71 : clamp((timeIn - beat.start) / beat.duration);
+      p = still ? (scene.event.finalPush&&time<220?.23:.71) : clamp((timeIn - beat.start) / beat.duration);
     return {
       beat,
       idx,
@@ -743,7 +748,8 @@
           dir * (1 - entrance) * w * (i ? 0.26 : 0.17) -
           dir * ant * size * 0.065;
         const y = pos.y - (1 - entrance) * size * 0.12 + ant * size * 0.015;
-        const powered = transform && (still || p >= 0.51);
+        const finalPush=scene.event.finalPush&&unit===scene.actor;
+        const powered = finalPush ? p>=.58 : transform && (still || p >= 0.51);
         const pose = guard
           ? "guard"
           : transform
@@ -765,8 +771,9 @@
                   : p < 0.94
                     ? "follow"
                     : null;
-        const image = powered
-          ? model.images.powered || model.images.charge || model.images.idle
+        const image = scene.event.buuEffect==="final-explosion"&&unit===scene.actor ? model.images.charge||model.images.idle
+          : finalPush ? (powered ? model.images.poweredStrike||model.images.powered : model.images.charge||model.images.idle) : powered
+          ? (p<.82&&model.images.poweredCharge) || model.images.powered || model.images.charge || model.images.idle
           : (cel && model.images[cel]) ||
             model.images[pose] ||
             model.images.idle;
@@ -1439,10 +1446,14 @@
     }
     // All HUD changes are projections of resolved events and remain local.
     for (const [id, bar] of dom.bars) {
-      const hp = Math.max(0, bar.unit.hp - visibleDamage(scene, id, v));
+      const changed=id===scene.actor.id&&((scene.event.type==="transform"&&(still||v.p>=.51))||(scene.event.finalPush&&v.p>=.58))?scene.event.formChange:null;
+      if(scene.event.formChange?.partnerId===id&&(still||v.p>=.51))bar.box.style.visibility="hidden";
+      const max=changed?.maxHp??bar.unit.maxHp;
+      const hp = Math.max(0, (changed?.hp??bar.unit.hp) - visibleDamage(scene, id, v));
+      if(changed)bar.label.textContent=changed.name;
       if (hp !== bar.last) {
-        bar.hp.textContent = hp + " / " + bar.unit.maxHp + " HP";
-        bar.fill.style.width = (100 * hp) / bar.unit.maxHp + "%";
+        bar.hp.textContent = hp + " / " + max + " HP";
+        bar.fill.style.width = (100 * hp) / max + "%";
         bar.last = hp;
       }
     }

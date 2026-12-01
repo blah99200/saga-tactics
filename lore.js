@@ -306,11 +306,12 @@
     "Buggy Ball":"mixed","Battle Spear":"pierce","Exploding Spear":"mixed","Shark Tooth Drill":"pierce","Kiribachi":"slash",
   };
   function techniqueTypes(id,ctx,era,wanted=id){
-    const commands=types[id]||["blunt","energy","energy","energy"];
+    const f=getFighter(wanted)||getFighter(id),declared=f?.kit?.damageTypes;
+    const commands=Array.isArray(declared)&&declared.length===4&&declared.every(t=>["blunt","slash","pierce","mixed","energy","lightning","lightning-pierce"].includes(t))
+      ?declared:types[id]||["blunt","energy","energy","energy"];
     const values=Object.fromEntries(typeNames.map((name,i)=>[name,commands[i]]));
     if(id==="goku" && era==="hunt" && (contextChapter(ctx)??0)<2){values.blast="blunt";values.beam="blunt";values.ultimate="blunt";}
     if(id==="krillin" && contextChapter(ctx)!=null && contextChapter(ctx)<13)values.beam="blunt";
-    const f=getFighter(wanted)||getFighter(id);
     if(f){
       let kit=f.kit;
       const chapter=contextChapter(ctx)??((ctx.era||ctx.eraKey)&&histories.get(id)?.find(x=>x.row.eraKey===era)?.chapter);

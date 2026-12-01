@@ -42,7 +42,9 @@
     const saved=state.squadBonds,credited=[];
     if (state.phase!=="won" || state.versus || state.cup || state.dojo || state.showcase ||
       !saved || saved.episode!==state.growthSnapshot?.episode || (state.exhibition&&!state.routeKey&&state.voyageIndex==null)) return credited;
-    const deploy=new Set(state.units.filter(u=>u.team==="hero").map(pilot)),data=sanitize(profile);
+    // Potara can replace both deployed fighters with a single combat body.
+    // The sortie ledger also adds late arrivals only once they take the field.
+    const deploy=new Set((state.growthSnapshot.participants||[]).map(family)),data=sanitize(profile);
     for (const key of Object.keys(saved.pairs)) {
       const [a,b]=key.split("~");
       if(!deploy.has(a)||!deploy.has(b))continue;

@@ -8,6 +8,8 @@
   const formFamilies={
     ssjgoku:"goku",kaioken:"goku",kidturtle:"goku",kidgoku:"goku",gokuecho:"goku",
     tournamentgoku:"goku",namekgoku:"goku",namekgohan:"gohan",namekkrillin:"krillin",bandityamcha:"yamcha",namekvegeta:"vegeta",
+    adultgoku:"goku",buubasegoku:"goku",buufinalgoku:"goku",ssj3goku:"goku",ssj2vegeta:"vegeta",majinvegeta:"vegeta",
+    adultgohan:"gohan",ultimategohan:"gohan",buupiccolo:"piccolo",
     ssjvegeta:"vegeta",ssjtrunks:"futuretrunks",armoredtrunks:"futuretrunks",grade3trunks:"futuretrunks",
     kamiccolo:"piccolo",piccoloecho:"piccolo",teengohan:"gohan",ssj2gohan:"gohan",ssj2awakened:"gohan",
     geninnaruto:"naruto",geninsasuke:"sasuke"
@@ -51,6 +53,10 @@
       lane("Servo control","assault","Force calibration","Impact alignment","Maximum leverage"),
       lane("Energy systems","volley","Output control","Beam alignment","Concentrated output"),
       lane("Defensive systems","guard","Stabilizers","Impact damping","Reinforced frame")],
+    champion:[
+      lane("Tournament boxing","assault","Ready stance","Counterpunch timing","Champion’s combination"),
+      lane("Ring conditioning","endurance","Roll with the fall","Recover footing","Stay in the ring"),
+      lane("Crowd protection","support","Stand between","Cover the crowd","People’s champion")],
     naruto:[
       lane("Clone feints","assault","Watch the opening","Staggered approach","Perfect follow-up"),
       lane("Chakra control","reserve","Chakra reserve","Measured flow","Efficient molding"),
@@ -91,7 +97,7 @@
   const discipline=id=>({
     bulma:"engineer",dende:"healer",piccolo:"namek",nail:"namek",vegeta:"saiyan",futuretrunks:"saiyan",
     android16:"android",android17:"android",android18:"android",naruto:"naruto",sasuke:"sasuke",sakura:"sakura",kakashi:"kakashi",haku:"haku",
-    luffy:"rubber",zoro:"sword",nami:"navigator",sanji:"cook"
+    luffy:"rubber",zoro:"sword",nami:"navigator",sanji:"cook",mrsatan:"champion"
   })[id]||"turtle";
   const blank=()=>Object.fromEntries(modifierKeys.map(k=>[k,0]));
   const level=xp=>CURVE.reduce((n,threshold)=>n+Number(xp>=threshold),0);

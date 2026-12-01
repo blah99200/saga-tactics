@@ -20,7 +20,7 @@ window.SagaLabUI = (() => {
     reserves: "Reinforcements",
   };
   const abbreviations = { squad: "A", opposition: "H", reserves: "R" };
-  function open({ app, profile, save, start, resume, art, home }) {
+  function open({ app, profile, save, start, resume, art, home, share }) {
     const registry = new Map(DBEngine.fighters().map((f) => [f.id, f]));
     const ordered = [...registry.values()].sort((a, b) =>
       a.name.localeCompare(b.name),
@@ -289,7 +289,7 @@ window.SagaLabUI = (() => {
           .join("") +
         '<div class="row">' +
         button("Save scenario", "save") +
-        button("Export file", "export") +
+        button("Export file", "export") + button("Challenge a friend","challenge") +
         '<label class="btn secondary">Import file<input type="file" id="lab-file" accept=".json,application/json" class="lab-file"></label></div></section>'
       );
     }
@@ -501,6 +501,7 @@ window.SagaLabUI = (() => {
           L.download(d);
           message("Scenario file exported.");
           return;
+        case "challenge":share(d);return;
         case "keep":
           confirmReplace = false;
           break;

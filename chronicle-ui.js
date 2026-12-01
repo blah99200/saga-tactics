@@ -37,6 +37,12 @@ window.SagaChronicle = (() => {
   });
   function objectiveText(stage) {
     const goal = stage.goal;
+    if(stage.objective)return ({
+      escort:"Extract Videl from the tournament grounds.",duel:"Make Dabura withdraw.",meter:"Warn the Supreme Kai before the shell fills.",
+      sacrifice:"Evacuate the boys before Vegeta makes his stand.",ascend:"Reveal Super Saiyan 3 and keep Buu occupied.",
+      escape:"Open a way out of the Time Chamber.",overpower:"Force Super Buu back with Ultimate Gohan.",fusion:"Use the Potara to get inside Buu.",
+      earth:"Give Goku enough time and energy to release the Super Spirit Bomb."
+    })[stage.objective]||stage.tactic;
     if (goal.type === "rescue")
       return (
         "Pick up " +
@@ -69,6 +75,7 @@ window.SagaChronicle = (() => {
       marks.set(goal.passenger.cell, ["+", "#ffdd7e"]);
       marks.set(goal.extraction.cell, ["E", "#ffdd7e"]);
     }
+    (stage.points||[]).forEach((item,i)=>marks.set(item.cell,[String(i+1),"#ffdd7e"]));
     const cells = stage.map
       .flatMap((row, r) =>
         [...row].map((terrain, q) => {
@@ -100,12 +107,12 @@ window.SagaChronicle = (() => {
       )
       .join("");
     return (
-      '<svg class="chronicle-map" viewBox="0 0 260 145" role="img" aria-label="Deployment map, 12 columns by 8 rows">' +
+      '<svg class="chronicle-map" viewBox="0 0 '+(stage.map[0].length*20+20)+' '+(stage.map.length*16+17)+'" role="img" aria-label="Deployment map, '+stage.map[0].length+' columns by '+stage.map.length+' rows">' +
       cells +
       "</svg>"
     );
   }
-  function briefing({ stage, index, art, launch, close }) {
+  function briefing({ stage, index, art, launch, close, series="The Second Whistle", chapter="Operation" }) {
     const entries = stage.dialogue || [],
       resume = !!launch.resume;
     const speakerPanel = entries.length
@@ -115,8 +122,9 @@ window.SagaChronicle = (() => {
       : "";
     const lineup = stage.operation.heroes
       .map((p) => {
-        const fighter = DBEngine.fighters().find((f) => f.id === p.fighter),
-          data = SagaLore.build(p.fighter, { exhibition: true });
+        const incarnation=p.displayFighter||p.fighter;
+        const fighter = DBEngine.fighters().find((f) => f.id === incarnation),
+          data = SagaLore.build(incarnation, { exhibition: true });
         return (
           '<li><img src="' +
           art("faces/" + (fighter?.sprite || p.fighter) + ".webp") +
@@ -129,7 +137,7 @@ window.SagaChronicle = (() => {
       })
       .join("");
     const message =
-      '<article class="chronicle-brief"><header><small>THE SECOND WHISTLE · OPERATION ' +
+      '<article class="chronicle-brief"><header><small>'+clean(series.toUpperCase())+' · '+clean(chapter.toUpperCase())+' ' +
       String(index + 1).padStart(2, "0") +
       "</small><h2>" +
       clean(stage.title) +

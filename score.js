@@ -4,6 +4,16 @@ window.SagaScore = (() => {
     minor = [0, 2, 3, 5, 7, 8, 10],
     dorian = [0, 2, 3, 5, 7, 9, 10];
   const tracks = {
+    majin: {
+      title:"The Needle Moves", bpm:103, root:52, scale:minor,
+      roots:[0,0,3,1,0,5,4,1],voice:"bell",color:"space",
+      pattern:[0,1,0,-2,4,3,1,0,7,6,4,1,0,3,1,-1],rhythm:[0,3,6,10,14],
+    },
+    earth: {
+      title:"Hands Across the Earth", bpm:116,root:62,scale:major,
+      roots:[0,4,5,3,0,2,3,4],voice:"brass",color:"march",
+      pattern:[0,2,4,7,6,4,5,7,9,8,7,4,3,5,4,2],rhythm:[0,3,6,8,11,14],
+    },
     signal: {
       title: "The Second Whistle",
       bpm: 108,
@@ -135,6 +145,9 @@ window.SagaScore = (() => {
             voyage: "sea",
             waves: "mist",
             chronicle: "signal",
+            breakwater:"signal",
+            buu:"majin",
+            "buu-final":"earth",
             trials: "ring",
             cinema: "namek",
           }[scene] || "cloud";

@@ -264,9 +264,14 @@
     "comboLength",
     "text",
     "form",
+    "wavesEffect",
+    "buuEffect",
+    "finalPush",
+    "chargeSprite",
   ];
   function eventData(e) {
     const out = {};
+    if(e.formChange)out.formChange=select(e.formChange,["fighterId","sprite","name","form","partnerId","hp","maxHp"]);
     for (const key of eventKeys)
       if (e[key] != null)
         out[key] = typeof e[key] === "string" ? e[key].slice(0, 320) : e[key];
@@ -561,16 +566,24 @@
     };
   }
   function displayEvent(s, e, end) {
-    const actor = getUnit(s, e.actor);
+    let actor = getUnit(s, e.actor);
+    if(!actor && e.type==="reinforcement" && getUnit(end,e.actor)){
+      actor=copy(getUnit(end,e.actor));s.units.push(actor);
+    }
     if (!actor) return;
     const recipient = s.units.find((u) => u.hp > 0 && u.cell === e.to) || actor;
     if (e.type === "move") actor.cell = e.to;
-    if (e.type === "hit") actor.hp = Math.max(0, actor.hp - number(e.amount));
+    if (e.type === "hit" || e.type==="strain") actor.hp = Math.max(0, actor.hp - number(e.amount));
     if (e.type === "ko") actor.hp = 0;
     if (e.type === "heal")
       recipient.hp = Math.min(recipient.maxHp, recipient.hp + number(e.amount));
     if (e.type === "guard") recipient.guard = true;
-    if (e.type === "transform") {
+    if(e.formChange){
+      const form=e.formChange;
+      Object.assign(actor,{name:form.name,sprite:form.sprite,fighterId:form.fighterId,form:form.form,hp:form.hp??actor.hp,maxHp:form.maxHp??actor.maxHp});
+      if(form.partnerId)s.units=s.units.filter(u=>u.id!==form.partnerId);
+    }
+    if (e.type === "transform" || e.formChange) {
       actor.form = getUnit(end, actor.id)?.form;
       s.form = end.form;
       s.giant = end.giant;

@@ -148,7 +148,9 @@
     return pending?.index ?? stages.length - 1;
   }
   function save() {
-    if (state?.simulation) {
+    if(state?.friendChallenge){
+      profile.friendBattle=state;
+    } else if (state?.simulation) {
       profile.labBattle=state;
     } else if (state?.showcase) {
       profile.showcaseBattle = state;
@@ -311,7 +313,7 @@
           pad(state.chapter + 1) +
           " · " +
           esc(stages[state.chapter].title)
-        : "Lead your squad from Goku’s first adventure to Gohan’s final stand at the Cell Games.") +
+        : "Lead your squad from Goku’s first adventure through the Cell Games, then take on the Majin Buu saga.") +
       '</p><div class="row">' +
       btn(
         started
@@ -633,6 +635,7 @@
   function adventures() {
     const stories = [
       ["Branching campaign","The Breakwater Line","Command both fronts","breakwater","fields/voyage0.webp"],
+      ...(SagaRoutes.get("buu")?[["Dragon Ball Z","Majin Buu Saga","Continue beyond Cell","buu",SagaRoutes.get("buu").banner]]:[]),
       ["Saga entry", "Planet Namek", "Start on Namek", "saga:6", "arc6.webp"],
       [
         "Saga entry",
@@ -641,7 +644,7 @@
         "saga:9",
         "arc9.webp",
       ],
-      ...SagaRoutes.all().filter(r=>r.key!=="breakwater").map((r) => [
+      ...SagaRoutes.all().filter(r=>r.key!=="breakwater"&&r.key!=="buu").map((r) => [
         "Side story",
         r.title,
         r.entry,
@@ -764,10 +767,11 @@
       window.scrollTo(0,0);
       return;
     }
+    S.scene(id);
     const cleared = profile[r.storage] || {};
     app.innerHTML =
       '<div class="crumb"><button data-go="home">Campaign</button> / Side stories</div><section class="voyage-head">' +
-      (id === "chronicle" ? SagaChronicle.artwork(art) : '<img src="'+art(r.banner)+'" alt="">') + '<div><div class="kicker">' +
+      (id === "chronicle" ? SagaChronicle.artwork(art) : id === "buu" ? '<img src="'+art(r.banner)+'" alt=""><span class="majin-cast" aria-hidden="true">'+["ssj3goku","majinbuu","kidbuu"].map(f=>'<img src="'+art("sprites/"+f+".webp")+'" alt="">').join("")+"</span>" : '<img src="'+art(r.banner)+'" alt="">') + '<div><div class="kicker">' +
       esc(r.region.toUpperCase()) +
       " · " +
       r.stages.length +
@@ -836,6 +840,7 @@
       );
     if (m.operation) {
       const screen = SagaChronicle.briefing({stage:m,index:i,art,close,
+        series:id==="buu"?r.title:r.region,chapter:r.chapter,
         launch:{resume:profile[r.slot]?.phase==="player" && SagaRoutes.index(profile[r.slot])===i,start:()=>startRoute(id,i)}});
       openModal(closeBtn+screen.html,"chronicle");
       screen.bind(body);
@@ -885,7 +890,7 @@
       const d=SagaBreakwater.debrief(state,profile);
       modal("The Breakwater Line · "+(won?"Dispatch":"Defeat"),esc(d.title),
         '<img class="ending-art" src="'+art(m.field)+'" alt=""><p>'+esc(d.text)+'</p><p>'+esc(d.detail)+'</p><div class="row">'+
-        btn(d.next,won?r.key:"retry","primary")+(won?"":btn("Return to command map",r.key))+'</div>',"result");
+        btn(d.next,won?r.key:"retry","primary")+(won?btn("Challenge a friend","bwshare"):btn("Return to command map",r.key))+'</div>',"result");
       return;
     }
     modal(
@@ -992,7 +997,7 @@
     draw();
   }
   function replayMeta(s) {
-    return s.simulation ? {slot:"lab",mode:"Scenario lab",title:s.mission.title} : s.showcase
+    return s.friendChallenge ? {slot:"friend",mode:"Friend challenge",title:s.mission.title} : s.simulation ? {slot:"lab",mode:"Scenario lab",title:s.mission.title} : s.showcase
       ? { slot: "showcase", mode: "Practice sortie", title: s.mission.title }
       : undefined;
   }
@@ -1423,7 +1428,7 @@
   let watchEnemy = "", closeLab = null,closeBreakwater=null;
   function labHub() {
     teardown();view="lab";nav();S.scene("chronicle");
-    closeLab=SagaLabUI.open({app,profile,save:persist,art,home,
+    closeLab=SagaLabUI.open({app,profile,save:persist,art,home,share:shareChallenge,
       start:s=>{state=s;save();battle();},resume:()=>{if(profile.labBattle?.phase==="player"){state=profile.labBattle;battle();}}});
     window.scrollTo(0,0);
   }
@@ -1455,11 +1460,11 @@
           }
         : stage;
     hint =
-      state.chapter === 0 && state.round === 1
+      !state.exhibition && state.chapter === 0 && state.round === 1
         ? "Move Goku into staff range, then open Attack. Check the forecast before committing."
-        : "Select a fighter, then issue a unit command.";
+        : state.width>=16 ? "Use Locate to find a fighter or objective. Choose Move to plot your approach." : "Select a fighter, then issue a unit command.";
     S.scene(
-      voyage?.key ||
+      (voyage?.key==="buu"&&state.routeIndex===8?"buu-final":voyage?.key) ||
         (cupMatch
           ? "cup"
           : state.versus
@@ -1523,6 +1528,8 @@
       '</div><p id="objective"></p></div><div class="row"><button class="mutebtn" data-go="log">' +
       ic("log") +
       ' Battle log</button><button class="mutebtn" data-go="restart">Retry</button></div></aside></div>';
+    if(state.width>=16)document.querySelector(".stageframe").insertAdjacentHTML("afterend",
+      '<div class="large-map-tools"><span>'+state.width+' × '+state.height+'</span><label>Locate <select id="wide-target" aria-label="Locate a fighter or objective on the map"></select></label><button class="mutebtn" data-go="mapfit">Fit map</button></div>');
     const inspect = document.createElement("div");
     inspect.className = "tile-inspect";
     inspect.hidden = true;
@@ -1773,6 +1780,16 @@
         v.label + " · Active squad";
     }
     document.querySelector("#objective").textContent = E.objective(state);
+    const locator=document.querySelector("#wide-target");
+    if(locator){
+      const option=(id,name)=>'<option value="'+esc(id)+'">'+esc(name)+'</option>';
+      const coords=id=>{const [q,r]=id.split(",").map(Number);return String.fromCharCode(65+q)+(r+1);};
+      const objectives=shown.cells.filter(c=>c.opTile||c.opSpawn);
+      locator.innerHTML='<option value="">Choose a location</option>'+
+        (objectives.length?'<optgroup label="Objectives and arrivals">'+objectives.map(c=>option(c.id,coords(c.id)+" · "+(c.opTile?.label||c.opSpawn?.label||"Arrival"))).join("")+'</optgroup>':"")+
+        '<optgroup label="Fighters">'+shown.units.filter(v=>v.hp>0).map(v=>option(v.cell,coords(v.cell)+" · "+v.name)).join("")+'</optgroup>';
+      locator.disabled=busy;
+    }
     if (state.operation) {
       let tracker=document.querySelector(".chronicle-tracker");
       if (!tracker) {
@@ -1992,7 +2009,7 @@
         ? structuredClone(presentation)
         : null;
     SagaMastery.observe(presentation, id, cell, result, state);
-    if(state.phase==="won"){SagaGrowth.award(profile,state);SagaBonds.award(profile,state);}
+    if(state.phase==="won"&&!state.friendChallenge){SagaGrowth.award(profile,state);SagaBonds.award(profile,state);}
     if (state.phase === "won" && !state.exhibition) award();
     save();
     SagaReplays.capture(
@@ -2048,10 +2065,17 @@
         if (e.type === "hit" || e.type === "strain") actor.hp = Math.max(0, actor.hp - e.amount);
         if (e.type === "heal")
           recipient.hp = Math.min(recipient.maxHp, recipient.hp + e.amount);
-        if (e.type === "transform") {
+        if (e.type === "transform" || e.formChange) {
           presentation.form = state.form;
           presentation.giant = state.giant;
           actor.form = state.units.find((u) => u.id === e.actor)?.form;
+          if(e.formChange){
+            const changed=state.units.find(u=>u.id===e.actor);
+            if(changed)Object.assign(actor,{form:e.formChange.form,sprite:e.formChange.sprite,name:e.formChange.name,fighterId:e.formChange.fighterId,kit:changed.kit,lore:changed.lore,hp:e.formChange.hp??actor.hp,maxHp:e.formChange.maxHp??actor.maxHp});
+            if(e.formChange.partnerId){
+              presentation.units=presentation.units.filter(u=>u.id!==e.formChange.partnerId);
+            }
+          }
           if (e.text.startsWith("Body Change!")) {
             for (const u of presentation.units.filter(u => u.id === "goku" || u.id === "ginyu")) {
               const changed=state.units.find(v=>v.id===u.id);
@@ -2157,8 +2181,16 @@
     );
   }
   function resultModal() {
+    if(state.friendChallenge?.front){
+      const record=state.friendChallenge.front,won=state.phase==="won";
+      const summary=won?SagaBranch.summary(SagaBranch.outcome(state)):state.result;
+      modal("Friend challenge",won?"Front secured":"Regroup",'<p>'+esc(summary)+'</p><p>Friend’s result · '+record.rounds+' rounds'+(record.front===0?' · '+record.evacuated+'/3 boats':'')+'</p><p>Your result · '+state.round+' rounds</p><div class="row">'+
+        (won?btn("Send your result","bwshare","primary"):"")+btn("Retry front","retry")+btn("Command map","breakwater")+'</div>',"result");return;
+    }
     if (state.simulation) {
-      modal("Scenario lab · Operation complete",state.phase==="won"?"Mission accomplished":"Simulation ended","<p>"+esc(state.result)+"</p><p>"+esc(state.mission.title)+" · Seed "+state.labDesign.seed+" · Round "+state.round+'</p><div class="row">'+btn("Return to scenario lab","lab","primary")+btn("Replay same seed","retry")+"</div>","result");
+      const target=state.friendChallenge?.target,won=state.phase==="won";
+      const score=won&&target?"<p>"+(state.round<target?"You beat the "+target+"-round challenge.":state.round===target?"You matched the "+target+"-round challenge.":"Your friend cleared this in "+target+" rounds.")+"</p>":"";
+      modal("Scenario lab · Operation complete",won?"Mission accomplished":"Simulation ended","<p>"+esc(state.result)+"</p><p>"+esc(state.mission.title)+" · Seed "+state.labDesign.seed+" · Round "+state.round+'</p>'+score+'<div class="row">'+btn("Return to scenario lab","lab","primary")+btn("Challenge a friend","chshare")+btn("Replay same seed","retry")+"</div>","result");
       return;
     }
     if (state.showcase) {
@@ -2308,6 +2340,7 @@
         help();
         break;
       case "close":
+        if(dlg.dataset.kind==="result-share" && view==="battle" && state?.phase!=="player"){resultModal();break;}
         close();
         if (view === "battle" && state.phase !== "player" && !busy) home();
         break;
@@ -2346,6 +2379,21 @@
         cupHub();
         break;
       case "lab": labHub(); break;
+      case "chshare":if(state?.labDesign)shareChallenge(state.labDesign,state.phase==="won"?state.round:null);break;
+      case "bwshare":
+        if(state?.branch&&state.phase==="won"){
+          const front=SagaChallenge.fromFront(state);
+          modal("The Breakwater Line","Challenge a friend",'<p>'+esc(SagaBranch.summary(SagaBranch.outcome(state)))+' Round '+state.round+'.</p>'+SagaChallenge.share(null,null,front),"result-share");
+          SagaChallenge.bindCopy(body);
+        }
+        break;
+      case "chplay":
+        if(incomingChallenge){
+          const prior=profile.friendBattle;
+          state=prior?.phase==="player"&&prior.friendChallenge?.code===incomingChallenge.code?prior:SagaChallenge.launch(incomingChallenge,profile);
+          save();battle();
+        }
+        break;
       case "arc":
         arc(i);
         break;
@@ -2504,6 +2552,7 @@
         if (raw === "reset") arena?.resetCamera?.();
         else arena?.zoomBy?.(raw === "in" ? 1 : -1);
         break;
+      case "mapfit":arena?.resetCamera();{const picker=document.querySelector("#wide-target");if(picker)picker.selectedIndex=0;}break;
       case "cancel":
         aim = "";
         draw();
@@ -2543,7 +2592,8 @@
         break;
       }
       case "retry": {
-        if (state.simulation) { state=SagaLab.launch(state.labDesign,profile);save();battle();break; }
+        if(state.friendChallenge?.front){const tag=state.friendChallenge;state=SagaChallenge.launch(tag,profile);save();battle();break;}
+        if (state.simulation) {const tag=state.friendChallenge;state=SagaLab.launch(state.labDesign,profile);if(tag)state.friendChallenge=tag;save();battle();break;}
         if (state.showcase) {
           startShowcase(state.showcase);
           break;
@@ -2598,6 +2648,13 @@
     }
   });
   document.addEventListener("change", (e) => {
+    if(e.target.id==="wide-target" && !busy && e.target.value){
+      arena?.setZoom(Math.max(arena.getZoom(),window.innerWidth<650?2.2:1.6));
+      arena?.focusCell(e.target.value);arena?.setHover(e.target.value);
+      const label=e.target.selectedOptions[0].textContent;
+      document.querySelector("#actionhint").textContent="Viewing "+label+". Drag to pan, or choose Fit map to see the field.";
+      return;
+    }
     if (firePlan && ["fc-weapon","fc-enemy","fc-cell"].includes(e.target.id)) {
       if (e.target.id==="fc-cell") selectOrigin(e.target.value);
       else plotAttack(e.target.id==="fc-weapon"?e.target.value:firePlan.weapon,e.target.id==="fc-enemy"?e.target.value:firePlan.foe);
@@ -2653,6 +2710,7 @@
     }
   });
   dlg.addEventListener("cancel", (e) => {
+    if(dlg.dataset.kind==="result-share"){e.preventDefault();resultModal();return;}
     if (dlg.dataset.kind === "result") {
       e.preventDefault();
       home();
@@ -2790,6 +2848,26 @@
         ?.focus({ preventScroll: true });
     }
   });
+  let incomingChallenge=null;
+  function shareChallenge(design,rounds) {
+    modal("Scenario Lab","Challenge a friend",'<p>'+esc(design.title)+' · Seed '+design.seed+(rounds?' · Beat '+rounds+' rounds':'')+'</p>'+SagaChallenge.share(design,rounds),view==="battle"&&state?.phase!=="player"?"result-share":"");
+    SagaChallenge.bindCopy(body);
+  }
+  function readChallenge(){
+    try {incomingChallenge=SagaChallenge.parse(location.hash);}
+    catch(error){note(error.message);return;}
+    if(!incomingChallenge)return;
+    const {scenario,target,code,front}=incomingChallenge;
+    const prior=profile.friendBattle,resume=prior?.phase==="player"&&prior.friendChallenge?.code===code;
+    const lineup=(front?front.team:scenario.squad.map(([id])=>id)).map(id=>E.fighters().find(f=>f.id===id)?.name||id);
+    const stage=front?SagaBranch.stages[front.front]:null;
+    modal("Friend challenge",esc(front?stage.title:scenario.title),'<p>'+(front?'The Breakwater Line · '+stage.width+' × '+stage.height+' hexes · Seed '+front.seed:esc(SagaLab.goalTitles[scenario.goal])+' · '+scenario.map[0].length+' × '+scenario.map.length+' hexes · Seed '+scenario.seed)+'</p><p>'+esc(lineup.join(" · "))+'</p>'+
+      (front?'<p>Your pilot training applies. This front has its own checkpoint.'+(front.front===0?' Your friend evacuated '+front.evacuated+'/3 boats.':'')+'</p>':"")+
+      (target?'<p><b>Score to beat: '+target+' rounds.</b></p>':"")+
+      (prior?.phase==="player"&&!resume?'<p>Accepting replaces your current friend challenge. Campaign and Scenario Lab saves stay separate.</p>':"")+
+      btn(resume?"Resume challenge":"Play challenge","chplay","primary")+btn("Campaign","close"));
+  }
   S.mix(profile.volume ?? 0.65);
-  home();
+  home();readChallenge();
+  window.addEventListener("hashchange",()=>{if(location.hash.startsWith("#challenge=")){home();readChallenge();}});
 })();
