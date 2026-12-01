@@ -1,0 +1,39 @@
+.pilot-row{display:grid;grid-template-columns:minmax(0,1fr) 30px;align-items:stretch;gap:3px}
+.pilot-row .pi-open{display:grid;place-items:center;margin-top:6px;padding:2px;border:1px solid #3a414d;background:#20252e;border-radius:4px;color:#a6bbc7}
+.pi-open:hover,.pi-open:focus-visible{color:#fff;border-color:#e6b678;background:#343039}
+.pi-open svg{width:15px;height:15px;fill:none;stroke:currentColor;stroke-width:1.8}
+dialog.pilot-inspect{padding:0;width:min(690px,calc(100vw - 24px));max-width:unset;max-height:min(880px,calc(100dvh - 28px));border:1px solid #576170;border-radius:12px;background:#171c25;color:#f3f2ec;color-scheme:dark;box-shadow:0 26px 95px #05080bdc;overflow:auto}
+dialog.pilot-inspect::backdrop{background:#080b10cb}
+.pi-shell{font:14px/1.45 var(--body,system-ui,sans-serif)}
+.pi-top{display:flex;position:sticky;top:0;z-index:2;align-items:center;justify-content:space-between;padding:9px 16px 9px 22px;background:#1b222cf5;border-bottom:1px solid #39414e}
+.pi-top>span,.pi-field,.pi-summary small,.pi-vitals dt,.pi-ratios dt,.pi-stats dt,.pi-loadout dt{font:600 10px/1.35 var(--mono,monospace);letter-spacing:.075em;color:#b0b7c2}
+.pi-top>span{color:#f4be79;letter-spacing:.16em}
+.pi-top button{border:1px solid #495261;border-radius:5px;width:32px;height:30px;font:22px/1 system-ui;background:#29313d;color:#edf0ef}
+.pi-content{padding:18px 22px 20px}
+.pi-summary{display:flex;gap:16px;align-items:center;margin-bottom:13px}
+.pi-face{width:75px;height:80px;flex:none;border:1px solid #745d49;border-radius:7px;background:radial-gradient(ellipse at 55% 85%,#665342,#30303a 69%);overflow:hidden}
+.pi-summary.foe .pi-face{border-color:#80545e;background:radial-gradient(ellipse at 50% 80%,#714853,#342931 75%)}
+.pi-face img{width:100%;height:100%;object-fit:contain}
+.pi-summary h2{font:clamp(26px,5vw,38px)/1.08 var(--display,system-ui);margin:4px 0;color:#fff}
+.pi-summary small{text-transform:uppercase;color:#e5ba8e}.pi-summary.foe small{color:#f3a5af}
+.pi-content p{margin:7px 0;color:#c0c9d1;font-size:13px}
+.pi-summary p{margin:3px 0}
+.pi-field{display:grid;gap:4px}
+.pi-field select{min-width:0;width:100%;padding:6px 8px;border-radius:4px;border:1px solid #47505c;font:13px/1.35 var(--body,system-ui);color:#f1f1ec;background:#262d38}
+.pi-vitals,.pi-ratios,.pi-stats,.pi-loadout{margin:0}
+.pi-vitals,.pi-ratios,.pi-stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.pi-vitals{padding:13px 0 6px}.pi-vitals dd,.pi-ratios dd,.pi-stats dd,.pi-loadout dd{margin:2px 0 0;font-weight:650;overflow-wrap:anywhere}
+.pi-vitals dd,.pi-ratios dd{font:600 16px/1.2 var(--mono,monospace)}
+.pi-hp{height:4px;border-radius:3px;background:#303c43;overflow:hidden}.pi-hp i{display:block;height:100%;background:#70c5ae}
+.pi-status,.pi-tags{display:flex;gap:4px;flex-wrap:wrap;margin:8px 0 0}
+.pi-status span,.pi-tags span,.pi-growth h3 small{display:inline-block;border-radius:3px;padding:2px 5px;background:#303d47;color:#d2e2e6;font:10px/1.4 var(--mono,monospace)}
+.pi-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:13px}
+.pi-grid>section,.pi-match,.pi-growth{border:1px solid #3c4551;border-radius:7px;padding:12px;background:#1e252e}
+.pi-content h3{font:21px/1.1 var(--display,system-ui);color:#f1f2ec;margin:0 0 9px}
+.pi-stats{gap:8px 5px}.pi-stats dd{font-family:var(--mono,monospace);font-size:14px}
+.pi-loadout>div{display:grid;grid-template-columns:70px 1fr;gap:4px;align-items:baseline;margin:3px 0}
+.pi-loadout dd{font-size:12px}.pi-tags span{background:#29323d;color:#aebdca}
+.pi-match,.pi-growth{margin-top:10px}.pi-picks{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.pi-ratios{margin-top:10px}.pi-content p.pi-note{color:#f2cc91;margin-bottom:0}
+.pi-growth h3{display:flex;align-items:center;gap:8px}.pi-content .pi-bonuses{color:#a1d8cf}
+@media(max-width:550px){dialog.pilot-inspect{width:calc(100vw - 12px);max-height:calc(100dvh - 12px);border-radius:8px}.pi-content{padding:12px}.pi-grid{grid-template-columns:1fr}.pi-summary{gap:10px}.pi-face{width:62px;height:68px}.pi-ratios dd{font-size:13px}.pi-grid>section,.pi-match,.pi-growth{padding:10px}.pi-field select{min-height:36px}.pi-open{min-height:42px}.pilot-row{grid-template-columns:minmax(0,1fr) 33px}.pi-top button{width:38px;height:34px}}
